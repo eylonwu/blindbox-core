@@ -1,0 +1,17 @@
+{
+  "name": "blindbox-core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "盲盒抽卡系统 · 抽卡内核：加权概率 / 保底 / 原子扣池 / 可复算审计",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "dev": "node --watch --env-file-if-exists=.env server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
