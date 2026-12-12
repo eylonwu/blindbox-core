@@ -10,10 +10,13 @@ const SCHEMA_PATH = path.join(__dirname, '..', 'db', 'schema.sql');
  * :memory: 用于测试，文件库用于开发。
  */
 function openDb(file = ':memory:') {
+  if (file !== ':memory:') {
+    // 先建目录再开库：sqlite 不会自动创建父目录。
+    fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
+  }
   const db = new DatabaseSync(file);
   db.exec('PRAGMA foreign_keys = ON;');
   if (file !== ':memory:') {
-    fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
     db.exec('PRAGMA journal_mode = WAL;');
     db.exec('PRAGMA busy_timeout = 5000;');
   }
