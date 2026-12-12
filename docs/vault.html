@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>盲盒抽卡 · 角色仓库</title>
+<link rel="stylesheet" href="./assets/app.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar"></header>
+
+  <div class="card-panel">
+    <div class="panel-head">
+      <h2>角色仓库</h2>
+      <p id="vaultMeta">—</p>
+    </div>
+    <div class="odds-body">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px">
+        <div id="vaultFilter" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+        <div style="margin-left:auto;display:flex;gap:8px">
+          <button class="btn btn-ghost btn-sm" id="exportBtn">导出清单</button>
+          <button class="btn btn-ghost btn-sm" id="clearBtn">全部清空</button>
+        </div>
+      </div>
+      <div id="vaultGrid" class="vault-grid"></div>
+    </div>
+  </div>
+</div>
+
+<nav class="tabbar" aria-label="主导航"></nav>
+
+<div class="sheet" id="urlSheet" hidden>
+  <div class="sheet-card">
+    <h3>为角色指定图片</h3>
+    <p class="sub">粘贴官方立绘直链后，抽到该角色时会优先使用这张图并存进仓库。</p>
+    <div class="field">
+      <span>角色</span>
+      <div id="urlHero" style="font-family:var(--serif);font-size:15px">—</div>
+    </div>
+    <div class="field">
+      <span>图片地址</span>
+      <input id="urlInput" type="text" placeholder="https://…/luffy.png" autocomplete="off">
+    </div>
+    <div class="sheet-actions">
+      <button class="btn btn-ghost btn-sm" id="urlClear">清除</button>
+      <button class="btn btn-primary btn-sm" id="urlSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<script src="./data/heroes.js"></script>
+<script src="./assets/config.js"></script>
+<script src="./assets/kernel.js"></script>
+<script src="./assets/store.js"></script>
+<script src="./assets/ui.js"></script>
+<script>
+'use strict';
+(function () {
+  const { $, $$, toast, escapeHtml, renderChrome, bindSheets, openSheet, fmtTime,
+    engine, heroOf, RARITY_CN } = window.BLINDBOX_UI;
+  const S = window.BLINDBOX_STORE;
+  const D = window.BLINDBOX_DATA;
+  const app = engine();
+
+  let items = [];
+  let filter = 'all';
+  let pendingHero = null;
+  const blobUrls = [];
+
+  async function boot() {
+    bindSheets();
+    await app.init();
+    renderChrome('vault', null);
+    renderFilter();
+    await load();
+    bind();
+  }
+
+  function renderFilter() {
+    $('#vaultFilter').innerHTML = [
+      `<button class="chip" data-r="all" aria-pressed="${filter === 'all'}">全部</button>`,
+      ...['SSR', 'SR', 'R', 'N'].map((r) => `<button class="chip" data-r="${r}" aria-pressed="${filter === r}">${r}</button>`),
+    ].join('');
+  }
+
+  async function load() {
+    items = await S.vaultAll();
+    items.sort((a, b) => (a.at < b.at ? 1 : -1));
+    $('#vaultMeta').textContent = `共 ${items.length} 张`;
+    render();
+  }
+
+  function render() {
+    const list = items.filter((item) => filter === 'all' || item.rarity === filter);
+    const grid = $('#vaultGrid');
+
+    if (!list.length) {
+      grid.innerHTML = `
+        <div class="vault-empty" style="grid-column:1/-1">
+          <b>仓库还是空的</b>
+          抽到的角色会自动存档到这里；也可以在图鉴里点开某张卡，手动存一份。
+        </div>`;
+      return;
+    }
+
+    grid.innerHTML = list.map((item) => {
+      const url = URL.createObjectURL(item.blob);
+      blobUrls.push(url);
+      const hero = heroOf(item.heroCode);
+      return `
+        <article class="vault-item" data-id="${item.id}">
+          <div class="v-img"><img src="${url}" alt="${escapeHtml(item.name)}" loading="lazy"></div>
+          <div class="v-body">
+            <div class="v-name">${escapeHtml(item.name)}</div>
+            <div class="v-meta">${item.rarity} · ${RARITY_CN[item.rarity] || ''} · ${fmtTime(item.at)}</div>
+            <div class="v-actions">
+              <button data-act="url" data-code="${escapeHtml(item.heroCode)}">换图</button>
+              <button data-act="del" data-id="${item.id}">删除</button>
+            </div>
+          </div>
+        </article>`;
+    }).join('');
+  }
+
+  function bind() {
+    $('#vaultFilter').addEventListener('click', (event) => {
+      const chip = event.target.closest('[data-r]');
+      if (!chip) return;
+      filter = chip.dataset.r;
+      renderFilter();
+      render();
+    });
+
+    $('#vaultGrid').addEventListener('click', async (event) => {
+      const btn = event.target.closest('button[data-act]');
+      if (!btn) return;
+
+      if (btn.dataset.act === 'del') {
+        const id = Number(btn.dataset.id);
+        const item = items.find((row) => row.id === id);
+        if (!confirm(`删除「${item ? item.name : ''}」这张图？只影响仓库，不影响图鉴与记录。`)) return;
+        await S.vaultDelete(id);
+        toast('已删除');
+        await load();
+        return;
+      }
+
+      if (btn.dataset.act === 'url') {
+        pendingHero = btn.dataset.code;
+        const hero = heroOf(pendingHero);
+        $('#urlHero').textContent = hero ? `${hero.name} · ${hero.code}` : pendingHero;
+        const current = await S.getImage(pendingHero);
+        $('#urlInput').value = current || (hero && hero.imageUrl) || '';
+        openSheet('urlSheet');
+      }
+    });
+
+    $('#urlSave').addEventListener('click', async () => {
+      const url = $('#urlInput').value.trim();
+      if (url && !/^https?:\/\//i.test(url)) {
+        toast('请填写 http(s) 开头的图片地址', 'bad');
+        return;
+      }
+      await S.setImage(pendingHero, url);
+      $('#urlSheet').hidden = true;
+      toast(url ? '已保存图片地址' : '已清除图片地址');
+      render();
+    });
+
+    $('#urlClear').addEventListener('click', async () => {
+      await S.setImage(pendingHero, '');
+      $('#urlInput').value = '';
+      $('#urlSheet').hidden = true;
+      toast('已清除图片地址');
+      render();
+    });
+
+    $('#clearBtn').addEventListener('click', async () => {
+      if (!items.length) return;
+      if (!confirm(`清空仓库里的 ${items.length} 张图？此操作不可撤销，图鉴与抽卡记录不受影响。`)) return;
+      await S.vaultClear();
+      toast('仓库已清空');
+      await load();
+    });
+
+    $('#exportBtn').addEventListener('click', () => {
+      if (!items.length) {
+        toast('仓库为空', 'bad');
+        return;
+      }
+      const payload = {
+        导出时间: new Date().toISOString(),
+        总数: items.length,
+        角色: items.map((item) => ({
+          编号: item.heroCode,
+          名字: item.name,
+          稀有度: item.rarity,
+          系列: item.series,
+          获得时间: item.at,
+          来源: item.source,
+        })),
+        说明: '图片本体保存在浏览器 IndexedDB，此处仅导出清单',
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = '角色仓库清单.json';
+      link.click();
+      URL.revokeObjectURL(url);
+      toast('已导出清单');
+    });
+  }
+
+  boot().catch((err) => {
+    console.error(err);
+    toast('加载失败：' + err.message, 'bad');
+  });
+})();
+</script>
+</body>
+</html>

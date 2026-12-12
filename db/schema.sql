@@ -1,8 +1,8 @@
--- 盲盒抽卡系统 · 表结构（M1）
+-- 盲盒抽卡系统 · 表结构
 -- 目标库：SQLite（开发）。生产切 PostgreSQL 时见 BUILD.md「换库」一节。
--- 与《开发计划》的差异：补了 pity_counters（保底计数必须落库，不能放内存），
--- draw_logs 多了 roll / pity_roll 两个字段（让"复算"变成可执行的事）。
-
+--
+-- 【施工约束】本文件的既有表与约束保持仓库原样，不得改动。
+-- 唯一新增：idempotency_keys（BUILD.md 4.1 已给出的 DDL），用于防重复扣库存。
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS users (
@@ -93,3 +93,12 @@ CREATE TABLE IF NOT EXISTS draw_logs (
 
 CREATE INDEX IF NOT EXISTS idx_draw_logs_user ON draw_logs(user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_draw_logs_pool ON draw_logs(pool_id, created_at);
+
+-- 新增：幂等键（BUILD.md 4.1）。查 key 必须与抽卡在同一事务内，否则挡不住并发重放。
+CREATE TABLE IF NOT EXISTS idempotency_keys (
+  user_id    INTEGER NOT NULL,
+  key        TEXT    NOT NULL,
+  response   TEXT    NOT NULL,
+  created_at TEXT    NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (user_id, key)
+);

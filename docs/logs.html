@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>盲盒抽卡 · 记录</title>
+<link rel="stylesheet" href="./assets/app.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar"></header>
+
+  <div class="card-panel">
+    <div class="panel-head">
+      <h2>抽卡记录</h2>
+      <p id="logMeta">—</p>
+    </div>
+    <div class="odds-body">
+      <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap">
+        <span style="font-size:12px;color:var(--ink-4)">每条记录保留随机数与权重快照，可逐条复算</span>
+        <button class="btn btn-ghost btn-sm" id="verifyAll">校验全部记录</button>
+      </div>
+      <div id="verifyResult" style="font-size:12.5px;margin-bottom:10px"></div>
+      <div class="logs" id="logList"></div>
+    </div>
+  </div>
+</div>
+
+<nav class="tabbar" aria-label="主导航"></nav>
+
+<script src="./data/heroes.js"></script>
+<script src="./assets/config.js"></script>
+<script src="./assets/kernel.js"></script>
+<script src="./assets/store.js"></script>
+<script src="./assets/ui.js"></script>
+<script>
+'use strict';
+(function () {
+  const { $, toast, escapeHtml, renderChrome, bindSheets, engine, fmtTime } = window.BLINDBOX_UI;
+  const K = window.BLINDBOX_KERNEL;
+  const app = engine();
+
+  let logs = [];
+
+  async function boot() {
+    bindSheets();
+    await app.init();
+    if (window.BLINDBOX_UI.isOnline()) {
+      await app.loadPools();
+      logs = await app.loadLogs();
+    } else {
+      logs = app.logs();
+    }
+
+    renderChrome('logs', null);
+    render();
+
+    $('#verifyAll').addEventListener('click', verifyAll);
+  }
+
+  function render() {
+    $('#logMeta').textContent = `${logs.length} 条`;
+    if (!logs.length) {
+      $('#logList').innerHTML = '<div class="empty">还没有抽卡记录，去抽一发吧。</div>';
+      return;
+    }
+    $('#logList').innerHTML = logs.map((log) => `
+      <div class="log-row">
+        <span class="l-id">#${log.id}</span>
+        <span>
+          <span class="l-name">${escapeHtml(log.name)}</span>
+          <span class="rarity-mark ${log.rarity}" style="margin-left:6px"></span>
+          <span style="font-size:10.5px;color:var(--ink-4)">${log.rarity}</span>
+          <div class="l-meta">${escapeHtml(log.poolCode || '')} ${log.pityApplied ? '· 保底触发' : ''}</div>
+        </span>
+        <span class="l-roll">roll ${log.roll}</span>
+        <span class="l-time">${fmtTime(log.at)}</span>
+      </div>`).join('');
+  }
+
+  function verifyAll() {
+    const box = $('#verifyResult');
+    if (!logs.length) {
+      box.textContent = '没有可校验的记录';
+      return;
+    }
+    let ok = 0;
+    let bad = 0;
+    for (const log of logs) {
+      if (K.verifyLog(log)) ok += 1;
+      else bad += 1;
+    }
+    box.innerHTML = bad === 0
+      ? `<span class="verify-ok">✓ 全部 ${ok} 条记录复算一致</span>`
+      : `<span class="verify-bad">✗ ${bad} 条无法复算</span>，通过 ${ok} 条`;
+    toast(bad === 0 ? '复算通过' : `有 ${bad} 条异常`, bad === 0 ? '' : 'bad');
+  }
+
+  boot().catch((err) => {
+    console.error(err);
+    toast('加载失败：' + err.message, 'bad');
+  });
+})();
+</script>
+</body>
+</html>

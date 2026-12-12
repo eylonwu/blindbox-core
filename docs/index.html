@@ -1,689 +1,389 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>星河纪元 · 盲盒抽卡</title>
-<meta name="description" content="可玩的盲盒抽卡系统：累积权重抽样、保底、库存扣减、可复算审计。" />
-<style>
-  :root {
-    --bg: #080a11;
-    --bg-2: #0e1220;
-    --panel: #131829;
-    --panel-2: #1a2036;
-    --line: #262e46;
-    --text: #e8ecf7;
-    --muted: #8f9ab6;
-    --gold: #e8c37a;
-    --accent: #7aa2ff;
-    --n: #8b94a8;
-    --r: #5fb3f0;
-    --sr: #bb84ff;
-    --ssr: #ffc65c;
-    --ok: #6ee7a8;
-    --bad: #ff7b7b;
-    --r-sm: 10px;
-    --r-md: 14px;
-    --r-lg: 20px;
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; }
-  body {
-    min-height: 100vh;
-    background:
-      radial-gradient(900px 520px at 12% -8%, #1b2a52 0%, transparent 62%),
-      radial-gradient(720px 460px at 88% 4%, #2a1c3f 0%, transparent 60%),
-      var(--bg);
-    color: var(--text);
-    font: 15px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-    -webkit-font-smoothing: antialiased;
-  }
-  button { font: inherit; color: inherit; cursor: pointer; border: none; background: none; }
-  button:disabled { cursor: not-allowed; opacity: .45; }
-
-  .shell { max-width: 1080px; margin: 0 auto; padding: 0 20px 96px; }
-
-  /* 顶栏 */
-  .topbar {
-    position: sticky; top: 0; z-index: 20;
-    display: flex; align-items: center; gap: 18px;
-    padding: 14px 20px; margin: 0 -20px 22px;
-    background: rgba(8, 10, 17, .82);
-    backdrop-filter: blur(14px);
-    border-bottom: 1px solid rgba(38, 46, 70, .7);
-  }
-  .brand { display: flex; align-items: baseline; gap: 10px; margin-right: auto; }
-  .brand b { font-size: 17px; letter-spacing: .01em; }
-  .brand span { font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); opacity: .85; }
-  .stat { display: flex; flex-direction: column; line-height: 1.25; }
-  .stat em { font-style: normal; font-size: 11px; color: var(--muted); letter-spacing: .06em; }
-  .stat b { font-size: 15px; font-variant-numeric: tabular-nums; }
-  .stat b.gold { color: var(--gold); }
-  .icon-btn {
-    border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px;
-    font-size: 12.5px; color: var(--muted); transition: .18s;
-  }
-  .icon-btn:hover { color: var(--text); border-color: #3a4566; }
-
-  /* 卡池 */
-  .pools { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 18px; }
-  .pool-tab {
-    flex: 0 0 auto; text-align: left; padding: 11px 16px; border-radius: var(--r-md);
-    border: 1px solid var(--line); background: var(--panel); min-width: 176px; transition: .18s;
-  }
-  .pool-tab:hover { border-color: #3a4566; }
-  .pool-tab[aria-selected="true"] {
-    border-color: rgba(232, 195, 122, .5);
-    background: linear-gradient(180deg, rgba(232, 195, 122, .14), rgba(232, 195, 122, .03));
-    box-shadow: 0 0 0 1px rgba(232, 195, 122, .12) inset;
-  }
-  .pool-tab b { display: block; font-size: 14px; margin-bottom: 2px; }
-  .pool-tab small { color: var(--muted); font-size: 11.5px; }
-
-  .panel {
-    background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%);
-    border: 1px solid var(--line); border-radius: var(--r-lg); padding: 18px 20px;
-  }
-
-  .stage { display: grid; grid-template-columns: 1.15fr .85fr; gap: 16px; align-items: start; }
-  @media (max-width: 860px) { .stage { grid-template-columns: 1fr; } }
-
-  /* 抽卡展示区 */
-  .reveal-stage {
-    position: relative; min-height: 326px; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 14px; overflow: hidden;
-    background:
-      radial-gradient(420px 200px at 50% 0%, rgba(122, 162, 255, .12), transparent 70%),
-      linear-gradient(180deg, #101528 0%, #0b0f1c 100%);
-    border: 1px solid var(--line); border-radius: var(--r-lg); padding: 22px;
-  }
-  .hint { color: var(--muted); font-size: 13px; text-align: center; }
-  .result-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; width: 100%; }
-  @media (max-width: 560px) { .result-row { grid-template-columns: repeat(5, 1fr); gap: 6px; } }
-
-  .card {
-    position: relative; border-radius: 12px; padding: 10px 8px; text-align: center;
-    background: #0d1120; border: 1px solid var(--line);
-    display: flex; flex-direction: column; align-items: center; gap: 4px;
-    animation: pop .32s cubic-bezier(.2, 1.3, .4, 1) backwards;
-  }
-  @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.94); } to { opacity: 1; transform: none; } }
-  .card .face { font-size: 26px; line-height: 1; margin: 4px 0 2px; filter: drop-shadow(0 3px 10px rgba(0,0,0,.5)); }
-  .card .name { font-size: 12px; letter-spacing: .01em; }
-  .card .code { font-size: 10px; color: #6b7590; font-variant-numeric: tabular-nums; }
-  .card .rar { font-size: 10px; font-weight: 700; letter-spacing: .1em; }
-
-  .card.n { border-color: rgba(139, 148, 168, .4); }
-  .card.n .rar { color: var(--n); }
-  .card.r { border-color: rgba(95, 179, 240, .55); box-shadow: 0 0 18px rgba(95, 179, 240, .12); }
-  .card.r .rar { color: var(--r); }
-  .card.sr { border-color: rgba(187, 132, 255, .6); box-shadow: 0 0 22px rgba(187, 132, 255, .2); }
-  .card.sr .rar { color: var(--sr); }
-  .card.ssr {
-    border-color: rgba(255, 198, 92, .8);
-    background: linear-gradient(180deg, rgba(255, 198, 92, .16), #0d1120 62%);
-    box-shadow: 0 0 30px rgba(255, 198, 92, .28);
-  }
-  .card.ssr .rar { color: var(--ssr); }
-  .card .flag {
-    position: absolute; top: -7px; left: 50%; transform: translateX(-50%);
-    font-size: 9.5px; padding: 1px 7px; border-radius: 999px; white-space: nowrap;
-    background: var(--gold); color: #1a1200; font-weight: 700;
-  }
-
-  .actions { display: flex; gap: 10px; margin-top: 14px; }
-  .btn {
-    flex: 1; padding: 13px 16px; border-radius: var(--r-md); font-weight: 600; font-size: 14px;
-    border: 1px solid var(--line); background: var(--panel); transition: .18s;
-  }
-  .btn:hover:not(:disabled) { transform: translateY(-1px); }
-  .btn.primary {
-    background: linear-gradient(180deg, #f0d296, #d9b062);
-    color: #241a05; border-color: transparent;
-    box-shadow: 0 8px 24px rgba(217, 176, 98, .18);
-  }
-  .btn.primary:hover:not(:disabled) { box-shadow: 0 10px 28px rgba(217, 176, 98, .3); }
-  .btn small { display: block; font-weight: 400; font-size: 11.5px; opacity: .75; }
-
-  /* 概率 / 保底 */
-  .odds-title { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
-  .odds-title h3 { margin: 0; font-size: 14px; }
-  .odds-title span { font-size: 11.5px; color: var(--muted); }
-  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid rgba(38, 46, 70, .75); }
-  th { color: var(--muted); font-weight: 500; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
-  td.num { text-align: right; font-variant-numeric: tabular-nums; }
-  .rar-tag { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; }
-  .rar-tag.n { color: var(--n); } .rar-tag.r { color: var(--r); }
-  .rar-tag.sr { color: var(--sr); } .rar-tag.ssr { color: var(--ssr); }
-
-  .pity { margin-top: 14px; }
-  .pity .bar { height: 7px; border-radius: 999px; background: #1d2338; overflow: hidden; }
-  .pity .bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #7aa2ff, #e8c37a); transition: width .3s; }
-  .pity .line { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-bottom: 6px; }
-
-  /* 图鉴 */
-  .codex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 10px; }
-  .codex {
-    position: relative; border-radius: var(--r-md); padding: 14px 12px; text-align: center;
-    background: #0d1120; border: 1px solid var(--line); transition: .18s;
-  }
-  .codex.locked { opacity: .42; filter: grayscale(.7); }
-  .codex .face { font-size: 30px; }
-  .codex .name { font-size: 12.5px; margin-top: 4px; }
-  .codex .meta { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
-  .codex .own {
-    position: absolute; top: 8px; right: 8px; font-size: 10px; padding: 1px 6px;
-    border-radius: 999px; background: rgba(110, 231, 168, .14); color: var(--ok);
-    border: 1px solid rgba(110, 231, 168, .3);
-  }
-
-  /* 记录 */
-  .logs { max-height: 460px; overflow-y: auto; }
-  .logs table { font-size: 12px; }
-  .logs td { font-variant-numeric: tabular-nums; }
-  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .badge { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; border: 1px solid currentColor; }
-  .badge.ok { color: var(--ok); } .badge.bad { color: var(--bad); }
-
-  .section-head { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 14px; }
-  .section-head h2 { margin: 0; font-size: 16px; }
-  .section-head p { margin: 0; font-size: 12px; color: var(--muted); }
-
-  .tabs {
-    position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; z-index: 30;
-    display: flex; gap: 4px; padding: 5px; border-radius: 999px;
-    background: rgba(19, 24, 41, .92); border: 1px solid var(--line);
-    backdrop-filter: blur(12px); box-shadow: 0 12px 32px rgba(0, 0, 0, .45);
-  }
-  .tabs button {
-    padding: 9px 18px; border-radius: 999px; font-size: 13px; color: var(--muted); transition: .18s;
-  }
-  .tabs button[aria-current="true"] { background: var(--panel-2); color: var(--text); }
-
-  .toast {
-    position: fixed; left: 50%; bottom: 78px; transform: translate(-50%, 12px);
-    background: #1c2338; border: 1px solid var(--line); color: var(--text);
-    padding: 9px 16px; border-radius: 999px; font-size: 12.5px; opacity: 0;
-    pointer-events: none; transition: .22s; z-index: 40;
-  }
-  .toast.show { opacity: 1; transform: translate(-50%, 0); }
-
-  .empty { color: var(--muted); font-size: 13px; text-align: center; padding: 28px 0; }
-  .footnote { margin-top: 22px; font-size: 11.5px; color: #5d6784; line-height: 1.8; }
-  .footnote a { color: #7d8bb0; }
-  .view[hidden] { display: none; }
-</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>盲盒抽卡 · 抽卡</title>
+<meta name="description" content="加权概率、保底、限量库存与可复算审计的盲盒抽卡系统。">
+<link rel="stylesheet" href="./assets/app.css">
 </head>
 <body>
-<div class="shell">
-  <header class="topbar">
-    <div class="brand"><b>星河纪元</b><span>blindbox</span></div>
-    <div class="stat"><em>余额</em><b class="gold" id="coins">—</b></div>
-    <div class="stat"><em>保底进度</em><b id="pityTop">—</b></div>
-    <div class="stat"><em>已收集</em><b id="ownedTop">—</b></div>
-    <button class="icon-btn" id="resetBtn">重置</button>
-  </header>
+<div class="wrap">
+  <header class="topbar"></header>
 
-  <!-- 抽卡 -->
-  <section class="view" id="view-draw">
-    <div class="pools" id="pools" role="tablist"></div>
-    <div class="stage">
-      <div>
-        <div class="reveal-stage" id="stage">
-          <p class="hint" id="stageHint">选择卡池后点「单抽」或「十连」</p>
+  <div class="series-bar" id="seriesBar" role="tablist" aria-label="系列"></div>
+  <div class="pool-tabs" id="poolTabs"></div>
+
+  <div class="grid">
+    <section>
+      <div class="card-panel">
+        <div class="stage">
+          <div class="stage-inner" id="stage">
+            <div class="stage-hint">
+              <b>先选卡池，再决定抽法</b>
+              <span>抽中即扣库存，卡池抽空为止；连续未出 SR+ 会触发保底</span>
+            </div>
+          </div>
         </div>
-        <div class="actions">
-          <button class="btn primary" id="draw1">单抽<small id="cost1">—</small></button>
-          <button class="btn" id="draw10">十连<small id="cost10">—</small></button>
+        <div class="draw-actions">
+          <button class="btn btn-primary" id="draw1">单抽 <small id="price1">—</small></button>
+          <button class="btn btn-accent" id="draw10">十连 <small id="price10">—</small></button>
         </div>
       </div>
-      <div class="panel">
-        <div class="odds-title">
-          <h3>概率公示</h3>
-          <span id="poolMeta">—</span>
-        </div>
-        <table>
+    </section>
+
+    <aside class="card-panel odds">
+      <div class="panel-head">
+        <h2>概率公示</h2>
+        <p id="oddsMeta">—</p>
+      </div>
+      <div class="odds-body">
+        <table class="odds-table">
           <thead>
-            <tr><th>卡牌</th><th>稀有度</th><th class="num">配置</th><th class="num">实时</th><th class="num">库存</th></tr>
+            <tr>
+              <th>卡牌</th>
+              <th class="num">配置</th>
+              <th class="num">实时</th>
+              <th class="num">库存</th>
+            </tr>
           </thead>
           <tbody id="oddsBody"></tbody>
         </table>
+
         <div class="pity">
-          <div class="line"><span>距保底</span><span id="pityText">—</span></div>
-          <div class="bar"><i id="pityBar" style="width:0%"></i></div>
+          <div class="pity-line"><span>距保底</span><b id="pityText">—</b></div>
+          <div class="pity-bar"><i id="pityBar"></i></div>
+          <p class="pity-note" id="pityNote">—</p>
         </div>
       </div>
-    </div>
-    <p class="footnote">
-      抽样口径与内核一致：只在有库存的候选里按累积权重抽，抽中即扣库存；连续未出 SR+ 达到保底次数时，第 N 抽强制 SR+。
-      所有数据存在本机浏览器，页面每次刷新都会保留。<a href="./about.html">技术说明与接口文档 →</a>
-    </p>
-  </section>
-
-  <!-- 图鉴 -->
-  <section class="view" id="view-cards" hidden>
-    <div class="section-head">
-      <h2>图鉴</h2>
-      <p id="codexMeta">—</p>
-    </div>
-    <div class="codex-grid" id="codex"></div>
-  </section>
-
-  <!-- 记录 -->
-  <section class="view" id="view-logs" hidden>
-    <div class="section-head">
-      <h2>抽卡记录</h2>
-      <p>每条记录保留随机数与权重快照，可逐条复算</p>
-    </div>
-    <div class="panel">
-      <div class="logs">
-        <table>
-          <thead>
-            <tr><th>#</th><th>时间</th><th>卡牌</th><th>稀有度</th><th class="num">roll</th><th>保底</th><th>复算</th></tr>
-          </thead>
-          <tbody id="logBody"></tbody>
-        </table>
-      </div>
-      <div class="actions">
-        <button class="btn" id="verifyAll">校验全部记录</button>
-      </div>
-    </div>
-  </section>
-
-  <nav class="tabs">
-    <button data-view="draw" aria-current="true">抽卡</button>
-    <button data-view="cards">图鉴</button>
-    <button data-view="logs">记录</button>
-  </nav>
+    </aside>
+  </div>
 </div>
-<div class="toast" id="toast"></div>
 
+<nav class="tabbar" aria-label="主导航"></nav>
+
+<!-- 设置 -->
+<div class="sheet" id="settingsSheet" hidden>
+  <div class="sheet-card">
+    <h3>设置</h3>
+    <p class="sub">本地模式的存档、保底与记录都在这台设备上。</p>
+
+    <div class="field">
+      <span>运行模式</span>
+      <div id="modeSwitch" style="display:flex;gap:8px;margin-top:2px"></div>
+    </div>
+
+    <div class="field">
+      <span>接口地址（云端模式用）</span>
+      <input id="apiInput" type="text" placeholder="https://your-api.example.com" autocomplete="off">
+    </div>
+
+    <div class="field">
+      <span>规则</span>
+      <div style="font-size:12px;color:var(--ink-3);line-height:1.8">
+        常驻池 N 70% / R 20% / SR 8% / SSR 2%<br>
+        限定池 N 58% / R 24% / SR 12% / SSR 6%<br>
+        连续未出 SR+ 达保底次数时，当抽强制 SR+
+      </div>
+    </div>
+
+    <div class="sheet-actions" style="justify-content:space-between">
+      <button class="btn btn-ghost btn-sm" id="resetBtn">清空本地存档</button>
+      <div style="display:flex;gap:8px">
+        <a class="btn btn-ghost btn-sm" href="./about.html">说明</a>
+        <button class="btn btn-primary btn-sm" data-close>完成</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 高稀有度揭晓 -->
+<div id="revealHost"></div>
+
+<script src="./data/heroes.js"></script>
+<script src="./assets/config.js"></script>
+<script src="./assets/kernel.js"></script>
+<script src="./assets/store.js"></script>
+<script src="./assets/ui.js"></script>
 <script>
 'use strict';
+(function () {
+  const { $, $$, toast, escapeHtml, renderChrome, bindSheets, openSheet,
+    seriesOf, poolOf, poolWithRoster, engine, isOnline, local, renderCardBlob,
+    archiveToVault, RARITY_CN, RARITY_COLOR } = window.BLINDBOX_UI;
 
-/* ---------- 静态数据：卡牌、卡池（与 db/schema.sql 同构） ---------- */
-const HEROES = [
-  { id: 1, code: 'NO.001', name: '星尘旅人', rarity: 'N', face: '✦', quote: '走过的路都会变成星图。' },
-  { id: 2, code: 'NO.002', name: '巡夜灯官', rarity: 'N', face: '🏮', quote: '灯亮着，夜就不算长。' },
-  { id: 3, code: 'NO.003', name: '拾光少年', rarity: 'N', face: '🪶', quote: '捡到的光，我都留着。' },
-  { id: 4, code: 'NO.004', name: '磁暴猎手', rarity: 'R', face: '⚡', quote: '雷声只是背景音。' },
-  { id: 5, code: 'NO.005', name: '深空信使', rarity: 'R', face: '📡', quote: '你的信号，我收到了。' },
-  { id: 6, code: 'NO.006', name: '折光祭司', rarity: 'SR', face: '🔮', quote: '光折一次，命就换一条。' },
-  { id: 7, code: 'NO.007', name: '极夜刃者', rarity: 'SR', face: '🗡', quote: '极夜里，刀锋最亮。' },
-  { id: 8, code: 'NO.008', name: '天河观星人', rarity: 'SSR', face: '🌌', quote: '我看的不是星，是明天。' },
-];
+  const D = window.BLINDBOX_DATA;
+  const K = window.BLINDBOX_KERNEL;
 
-const POOLS = [
-  {
-    id: 1, code: 'SX-01-常驻', name: '常驻 · 星河初启', priceCents: 300, pityLimit: 20,
-    items: [
-      { heroId: 1, weight: 600, stock: 240 },
-      { heroId: 2, weight: 600, stock: 240 },
-      { heroId: 3, weight: 600, stock: 240 },
-      { heroId: 4, weight: 150, stock: 64 },
-      { heroId: 5, weight: 150, stock: 64 },
-      { heroId: 6, weight: 60, stock: 14 },
-      { heroId: 7, weight: 60, stock: 14 },
-      { heroId: 8, weight: 20, stock: 3 },
-    ],
-  },
-  {
-    id: 2, code: 'SX-02-限定', name: '限定 · 极夜回响', priceCents: 500, pityLimit: 15,
-    items: [
-      { heroId: 1, weight: 400, stock: 160 },
-      { heroId: 2, weight: 400, stock: 160 },
-      { heroId: 3, weight: 400, stock: 160 },
-      { heroId: 4, weight: 120, stock: 40 },
-      { heroId: 5, weight: 120, stock: 40 },
-      { heroId: 7, weight: 260, stock: 20 },
-      { heroId: 6, weight: 40, stock: 8 },
-      { heroId: 8, weight: 60, stock: 2 },
-    ],
-  },
-];
+  const app = engine();
+  let activeSeries = D.series[0].code;
+  let activePoolId = D.pools.find((p) => p.series === activeSeries).id;
+  let busy = false;
 
-const RARITY_CN = { N: '普通', R: '稀有', SR: '超稀有', SSR: '极稀有' };
-const FORCE_ORDER = ['SSR', 'SR'];
-const SR_PLUS = new Set(['SR', 'SSR']);
-const STORAGE_KEY = 'blindbox-core-v1';
-const START_COINS = 6000;
+  async function boot() {
+    bindSheets();
+    await app.init();
 
-/* ---------- 状态 ---------- */
-function clone(v) { return JSON.parse(JSON.stringify(v)); }
-
-function freshState() {
-  return {
-    coins: START_COINS,
-    pity: {},                       // poolId -> since_sr
-    cards: {},                      // heroId -> count
-    logs: [],                       // 审计日志
-    pools: clone(POOLS),            // 卡池库存（可消耗）
-    seq: 0,
-  };
-}
-
-let state = load();
-
-function load() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return freshState();
-    const s = JSON.parse(raw);
-    if (!s || !Array.isArray(s.pools) || !s.pools.length) return freshState();
-    // 兼容卡池结构升级：缺字段的补齐
-    const base = freshState();
-    s.coins = Number(s.coins) || 0;
-    s.logs = Array.isArray(s.logs) ? s.logs : [];
-    s.cards = s.cards || {};
-    s.pity = s.pity || {};
-    s.pools = s.pools.map((p) => {
-      const seed = base.pools.find((x) => x.id === p.id);
-      return seed ? Object.assign({}, seed, p) : p;
-    });
-    return s;
-  } catch (_) {
-    return freshState();
-  }
-}
-
-function save() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) { /* 隐私模式忽略 */ }
-}
-
-/* ---------- 工具 ---------- */
-const heroById = (id) => HEROES.find((h) => h.id === id);
-const poolById = (id) => state.pools.find((p) => p.id === id);
-const yuan = (cents) => '¥' + (cents / 100).toFixed(2);
-const randInt = (max) => (crypto && crypto.getRandomValues
-  ? crypto.getRandomValues(new Uint32Array(1))[0] % max
-  : Math.floor(Math.random() * max));
-
-/** 累积权重取样：与内核 pickByWeight 完全一致（roll 由外部给出，便于复算） */
-function pickByWeight(items, roll) {
-  let acc = 0;
-  for (const item of items) {
-    acc += item.weight;
-    if (roll < acc) return item;
-  }
-  return items[items.length - 1];
-}
-
-/* ---------- 抽卡内核（浏览器版，逻辑对齐 src/draw.js） ---------- */
-class DrawError extends Error {
-  constructor(code, message) { super(message); this.code = code; }
-}
-
-function drawInner(pool, s) {
-  const items = pool.items
-    .filter((i) => i.stock > 0)
-    .map((i) => Object.assign({}, i, { hero: heroById(i.heroId) }));
-  if (!items.length) throw new DrawError(40003, '卡池已抽空');
-
-  const total = items.reduce((sum, i) => sum + i.weight, 0);
-  const snapshot = items.map((i) => ({ item_id: i.heroId, hero_id: i.heroId, rarity: i.hero.rarity, weight: i.weight }));
-  const since = s.pity[pool.id] || 0;
-  const shouldForce = since + 1 >= pool.pityLimit;
-  const roll = randInt(total);
-
-  let picked = null;
-  let pityRoll = null;
-  let pityApplied = 0;
-
-  if (shouldForce) {
-    for (const rarity of FORCE_ORDER) {
-      const forced = items.filter((i) => i.hero.rarity === rarity);
-      if (forced.length) {
-        pityRoll = randInt(forced.length);
-        picked = forced[pityRoll];
-        pityApplied = 1;
-        break;
-      }
+    if (isOnline()) {
+      await app.loadPools();
+      activePoolId = app.pools()[0] ? app.pools()[0].id : activePoolId;
+      await app.loadPoolDetail(activePoolId);
     }
-  }
-  if (!picked) picked = pickByWeight(items, roll);
 
-  // I1：只有还有库存才扣；扣减点库存为负直接报冲突（与库里条件更新的效果一致）
-  const target = pool.items.find((i) => i.heroId === picked.heroId);
-  if (!target || target.stock <= 0) throw new DrawError(40902, '该卡已售罄，请重试');
-  target.stock -= 1;
-
-  s.cards[picked.heroId] = (s.cards[picked.heroId] || 0) + 1;
-  s.pity[pool.id] = SR_PLUS.has(picked.hero.rarity) ? 0 : since + 1;
-  s.seq += 1;
-
-  const log = {
-    id: s.seq,
-    at: Date.now(),
-    user: 'local',
-    poolId: pool.id,
-    poolItemId: picked.heroId,
-    heroId: picked.heroId,
-    harem: picked.hero.rarity,
-    rarity: picked.hero.rarity,
-    roll,
-    pityRoll,
-    weightTotal: total,
-    weightSnapshot: snapshot,
-    pityApplied,
-    costCents: pool.priceCents,
-  };
-  s.logs.unshift(log);
-  if (s.logs.length > 300) s.logs.length = 300;
-
-  return { hero: picked.hero, rarity: picked.hero.rarity, pityApplied, log };
-}
-
-function draw(times) {
-  const pool = poolById(activePoolId);
-  if (!pool) return;
-  const cost = pool.priceCents * times;
-  if (state.coins < cost) { toast('余额不足，先点右上角「重置」补充'); return; }
-
-  // 与内核一致：整笔事务，中途池空/失败则全部回滚
-  const backup = clone({
-    pools: state.pools, pity: state.pity, cards: state.cards,
-    coins: state.coins, seq: state.seq, logs: state.logs,
-  });
-  try {
-    const results = [];
-    for (let i = 0; i < times; i += 1) results.push(drawInner(pool, state));
-    state.coins -= cost;
-    save();
-    renderReveal(results);
+    renderSeries();
+    renderPools();
+    renderChrome('draw', chromeSummary());
     renderAll();
-  } catch (err) {
-    state.pools = backup.pools;
-    state.pity = backup.pity;
-    state.cards = backup.cards;
-    state.coins = backup.coins;
-    state.seq = backup.seq;
-    state.logs = backup.logs;
-    save();
-    toast(err.message || '抽卡失败');
-    renderAll();
-  }
-}
+    setPrices();
+    bindActions();
 
-/** 复算：用日志里的 roll + 权重快照重算一次，和当时结果比对 */
-function verifyLog(log) {
-  const pool = poolById(log.poolId);
-  const items = log.weightSnapshot.map((i) => ({ heroId: i.hero_id, rarity: i.rarity, weight: i.weight }));
-  if (log.pityApplied) {
-    for (const rarity of FORCE_ORDER) {
-      const forced = items.filter((i) => i.rarity === rarity);
-      if (forced.length) {
-        return { ok: forced[log.pityRoll].heroId === log.heroId, mode: 'pity' };
-      }
+    $('#modeDesc') && ($('#modeDesc').textContent = '');
+    renderModeSwitch();
+    $('#apiInput').value = window.BLINDBOX_UI.API_BASE || '';
+  }
+
+  function renderModeSwitch() {
+    const online = window.BLINDBOX_UI.isOnline();
+    const hasApi = Boolean(window.BLINDBOX_UI.API_BASE);
+    $('#modeSwitch').innerHTML = `
+      <button class="chip" data-mode="local" aria-pressed="${!online}">本地存档</button>
+      <button class="chip" data-mode="online" aria-pressed="${online}"
+        ${hasApi ? '' : 'disabled title="先在 config.js 填 apiBase"'}>云端校验</button>`;
+  }
+
+  function chromeSummary() {
+    if (isOnline()) {
+      return { owned: null, total: D.heroes.length };
     }
+    const progress = app.progress();
+    return { coins: app.state.coins, owned: progress.owned, total: progress.total };
   }
-  const picked = pickByWeight(items, log.roll);
-  return { ok: picked.heroId === log.heroId, mode: 'weight' };
-}
 
-/* ---------- 渲染 ---------- */
-let activePoolId = POOLS[0].id;
-let lastResults = [];
+  function renderSeries() {
+    $('#seriesBar').innerHTML = D.series.map((series) => `
+      <button class="series-chip" role="tab" data-series="${series.code}"
+        aria-selected="${series.code === activeSeries}">
+        <span class="motif">${series.motif}</span>
+        <b>${series.title}</b>
+      </button>`).join('');
+  }
 
-const $ = (id) => document.getElementById(id);
+  function renderPools() {
+    const pools = isOnline()
+      ? app.pools().filter((pool) => pool.series === activeSeries)
+      : app.pools().filter((pool) => pool.series === activeSeries);
+    $('#poolTabs').innerHTML = pools.map((pool) => `
+      <button class="pool-tab" data-pool="${pool.id}"
+        aria-current="${pool.id === activePoolId}">${pool.name || pool.code}</button>`).join('');
+  }
 
-function renderPools() {
-  $('pools').innerHTML = state.pools.map((p) => {
-    const stock = p.items.reduce((s, i) => s + i.stock, 0);
-    const sel = p.id === activePoolId;
-    return '<button class="pool-tab" role="tab" aria-selected="' + sel + '" data-pool="' + p.id + '">'
-      + '<b>' + p.name + '</b>'
-      + '<small>' + yuan(p.priceCents) + ' / 抽 · 库存 ' + stock + ' · ' + p.pityLimit + ' 抽保底</small>'
-      + '</button>';
-  }).join('');
-  $('pools').querySelectorAll('[data-pool]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      activePoolId = Number(btn.dataset.pool);
-      lastResults = [];
+  function currentDetail() {
+    return app.poolDetail(activePoolId);
+  }
+
+  function renderAll() {
+    renderStage();
+    renderOdds();
+  }
+
+  function renderStage() {
+    const detail = currentDetail();
+    if (!detail) return;
+    const stage = $('#stage');
+    if (stage.dataset.filled === '1') return;
+    stage.innerHTML = `
+      <div class="stage-hint">
+        <b>${escapeHtml(detail.pool.name || detail.pool.code)}</b>
+        <span>${escapeHtml(detail.theme || '')} · 余量 ${detail.totalStock} · 保底 ${detail.pool.pityLimit} 抽</span>
+      </div>`;
+  }
+
+  function renderOdds() {
+    const detail = currentDetail();
+    if (!detail) return;
+    $('#oddsMeta').textContent = `${detail.items.length} 张 · 余量 ${detail.totalStock}`;
+    $('#oddsBody').innerHTML = detail.items.map((item) => `
+      <tr>
+        <td><span class="rarity-mark ${item.rarity}"></span>${escapeHtml(item.name)}</td>
+        <td class="num">${item.pctConfigured}%</td>
+        <td class="num">${item.stock > 0 ? `${item.pctLive}%` : '—'}</td>
+        <td class="num">${item.stock}</td>
+      </tr>`).join('');
+
+    const since = isOnline() ? 0 : app.pityFor(activePoolId);
+    const limit = detail.pool.pityLimit;
+    $('#pityText').textContent = `${since} / ${limit}`;
+    $('#pityBar').style.width = `${Math.min(100, (since / limit) * 100)}%`;
+    $('#pityNote').textContent = since >= limit - 1
+      ? '下一抽触发保底：必出 SR+'
+      : `再 ${Math.max(0, limit - since)} 抽必出 SR+`;
+  }
+
+  function setPrices() {
+    const pool = isOnline() ? app.pools().find((p) => p.id === activePoolId) : poolOf(activePoolId);
+    if (!pool) return;
+    $('#price1').textContent = `${pool.price} 币`;
+    $('#price10').textContent = `${pool.price * 10} 币`;
+  }
+
+  function bindActions() {
+    $('#seriesBar').addEventListener('click', (event) => {
+      const chip = event.target.closest('[data-series]');
+      if (!chip) return;
+      activeSeries = chip.dataset.series;
+      const pool = (isOnline() ? app.pools() : app.pools()).find((p) => p.series === activeSeries);
+      activePoolId = pool ? pool.id : activePoolId;
+      if (isOnline() && pool) app.loadPoolDetail(activePoolId);
+      $('#stage').dataset.filled = '0';
+      renderSeries();
+      renderPools();
       renderAll();
+      setPrices();
     });
-  });
-}
 
-function renderOdds() {
-  const pool = poolById(activePoolId);
-  if (!pool) return;
-  const totalConfigured = pool.items.reduce((s, i) => s + i.weight, 0);
-  const live = pool.items.filter((i) => i.stock > 0);
-  const totalLive = live.reduce((s, i) => s + i.weight, 0);
+    $('#poolTabs').addEventListener('click', async (event) => {
+      const tab = event.target.closest('[data-pool]');
+      if (!tab) return;
+      activePoolId = Number(tab.dataset.pool);
+      if (isOnline()) await app.loadPoolDetail(activePoolId);
+      $('#stage').dataset.filled = '0';
+      renderPools();
+      renderAll();
+      setPrices();
+    });
 
-  $('poolMeta').textContent = pool.code;
-  $('oddsBody').innerHTML = pool.items.map((i) => {
-    const h = heroById(i.heroId);
-    const pctC = totalConfigured ? (i.weight / totalConfigured) * 100 : 0;
-    const pctL = i.stock > 0 && totalLive ? (i.weight / totalLive) * 100 : 0;
-    return '<tr>'
-      + '<td>' + h.face + ' ' + h.name + '</td>'
-      + '<td><span class="rar-tag ' + h.rarity.toLowerCase() + '">' + h.rarity + '</span></td>'
-      + '<td class="num">' + pctC.toFixed(2) + '%</td>'
-      + '<td class="num">' + (i.stock > 0 ? pctL.toFixed(2) + '%' : '—') + '</td>'
-      + '<td class="num">' + i.stock + '</td>'
-      + '</tr>';
-  }).join('');
+    $('#draw1').addEventListener('click', () => draw(1));
+    $('#draw10').addEventListener('click', () => draw(10));
 
-  const since = state.pity[pool.id] || 0;
-  const left = Math.max(pool.pityLimit - since, 0);
-  $('pityText').textContent = since + ' / ' + pool.pityLimit + '（再 ' + left + ' 抽必出 SR+）';
-  $('pityBar').style.width = Math.min((since / pool.pityLimit) * 100, 100) + '%';
+    document.addEventListener('click', (event) => {
+      if (event.target.closest('[data-open="settings"]')) openSheet('settingsSheet');
 
-  $('cost1').textContent = yuan(pool.priceCents);
-  $('cost10').textContent = yuan(pool.priceCents * 10);
-  $('draw1').disabled = false;
-  $('draw10').disabled = false;
-}
+      const modeBtn = event.target.closest('[data-mode]');
+      if (modeBtn) {
+        localStorage.setItem('blindbox_mode', modeBtn.dataset.mode);
+        toast(modeBtn.dataset.mode === 'online' ? '已切到云端校验，正在重载' : '已切到本地存档，正在重载');
+        setTimeout(() => location.reload(), 500);
+      }
+    });
 
-function renderTop() {
-  $('coins').textContent = '¥' + (state.coins / 100).toFixed(2);
-  const pool = poolById(activePoolId);
-  const since = pool ? (state.pity[pool.id] || 0) : 0;
-  $('pityTop').textContent = pool ? since + ' / ' + pool.pityLimit : '—';
-  const owned = Object.keys(state.cards).length;
-  $('ownedTop').textContent = owned + ' / ' + HEROES.length;
-}
+    $('#resetBtn').addEventListener('click', async () => {
+      if (!confirm('确定清空本地存档？余额、卡库、保底与记录都会重置，角色仓库里的图片不受影响。')) return;
+      await window.BLINDBOX_STORE.resetState(D.pools.map(poolWithRoster));
+      await app.init();
+      $('#stage').dataset.filled = '0';
+      renderChrome('draw', chromeSummary());
+      renderAll();
+      toast('已重置本地存档');
+    });
 
-function renderReveal(results) {
-  lastResults = results;
-  const stage = $('stage');
-  const isTen = results.length > 1;
-  const cards = results.map((r, idx) => {
-    const h = r.hero;
-    return '<div class="card ' + h.rarity.toLowerCase() + '" style="animation-delay:' + (idx * 45) + 'ms">'
-      + (r.pityApplied ? '<span class="flag">保底</span>' : '')
-      + '<div class="face">' + h.face + '</div>'
-      + '<div class="rar">' + h.rarity + '</div>'
-      + '<div class="name">' + h.name + '</div>'
-      + '<div class="code">' + h.code + '</div>'
-      + '</div>';
-  }).join('');
-  const best = results.reduce((acc, r) => (['N', 'R', 'SR', 'SSR'].indexOf(r.rarity) > ['N', 'R', 'SR', 'SSR'].indexOf(acc) ? r.rarity : acc), 'N');
-  stage.innerHTML = '<p class="hint">' + (isTen ? '十连结果' : '本次结果') + ' · 最高 ' + best + (results.some((r) => r.pityApplied) ? ' · 触发保底' : '') + '</p>'
-    + '<div class="result-row">' + cards + '</div>';
-}
-
-function renderCodex() {
-  $('codex').innerHTML = HEROES.map((h) => {
-    const own = state.cards[h.id] || 0;
-    return '<div class="codex ' + (own ? '' : 'locked') + ' ' + h.rarity.toLowerCase() + '">'
-      + (own ? '<span class="own">×' + own + '</span>' : '')
-      + '<div class="face">' + (own ? h.face : '？') + '</div>'
-      + '<div class="name">' + (own ? h.name : '未收集') + '</div>'
-      + '<div class="meta"><span class="rar-tag ' + h.rarity.toLowerCase() + '">' + h.rarity + '</span> ' + h.code + '</div>'
-      + '</div>';
-  }).join('');
-  const owned = Object.keys(state.cards).length;
-  $('codexMeta').textContent = '已收集 ' + owned + ' / ' + HEROES.length + ' 张';
-}
-
-function renderLogs() {
-  const body = $('logBody');
-  if (!state.logs.length) {
-    body.innerHTML = '<tr><td colspan="7"><div class="empty">还没有抽卡记录</div></td></tr>';
-    return;
+    $('#apiInput').addEventListener('change', (event) => {
+      const value = event.target.value.trim();
+      localStorage.setItem('blindbox_api_base', value);
+      toast(value ? '已记录接口地址，修改 config.js 的 mode 后可切到云端模式' : '已清空接口地址');
+    });
   }
-  body.innerHTML = state.logs.slice(0, 120).map((log) => {
-    const h = heroById(log.heroId);
-    const v = verifyLog(log);
-    const t = new Date(log.at);
-    const ts = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') + ':' + String(t.getSeconds()).padStart(2, '0');
-    return '<tr>'
-      + '<td class="mono">' + log.id + '</td>'
-      + '<td class="mono">' + ts + '</td>'
-      + '<td>' + h.face + ' ' + h.name + '</td>'
-      + '<td><span class="rar-tag ' + h.rarity.toLowerCase() + '">' + h.rarity + '</span></td>'
-      + '<td class="num mono">' + log.roll + ' / ' + log.weightTotal + '</td>'
-      + '<td>' + (log.pityApplied ? '<span class="badge ok">保底</span>' : '<span class="mono">' + (log.pityRoll === null ? '—' : log.pityRoll) + '</span>') + '</td>'
-      + '<td><span class="badge ' + (v.ok ? 'ok' : 'bad') + '">' + (v.ok ? '一致' : '异常') + '</span></td>'
-      + '</tr>';
-  }).join('');
-}
 
-function renderAll() {
-  renderPools();
-  renderOdds();
-  renderTop();
-  renderCodex();
-  renderLogs();
-}
+  async function draw(times) {
+    if (busy) return;
+    const detail = currentDetail();
+    if (!detail) return;
 
-/* ---------- 交互 ---------- */
-let toastTimer = null;
-function toast(msg) {
-  const el = $('toast');
-  el.textContent = msg;
-  el.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
-}
+    if (!isOnline() && app.state.coins < detail.pool.price * times) {
+      toast('金币不足，清空存档会重新发放 12000 币', 'bad');
+      return;
+    }
+    if (detail.soldOut) {
+      toast('这个卡池已经抽空了', 'bad');
+      return;
+    }
 
-$('draw1').addEventListener('click', () => draw(1));
-$('draw10').addEventListener('click', () => draw(10));
-$('verifyAll').addEventListener('click', () => {
-  const bad = state.logs.filter((l) => !verifyLog(l).ok).length;
-  toast(bad === 0 ? '全部 ' + state.logs.length + ' 条记录复算一致' : '发现 ' + bad + ' 条不一致');
-  renderLogs();
-});
-$('resetBtn').addEventListener('click', () => {
-  state = freshState();
-  save();
-  lastResults = [];
-  $('stage').innerHTML = '<p class="hint" id="stageHint">选择卡池后点「单抽」或「十连」</p>';
-  renderAll();
-  toast('已重置余额、库存与记录');
-});
-document.querySelectorAll('.tabs [data-view]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.tabs [data-view]').forEach((b) => b.setAttribute('aria-current', String(b === btn)));
-    document.querySelectorAll('.view').forEach((v) => { v.hidden = v.id !== 'view-' + btn.dataset.view; });
+    busy = true;
+    $('#draw1').disabled = true;
+    $('#draw10').disabled = true;
+
+    try {
+      const { results } = app.draw(activePoolId, times);
+      if (!isOnline()) await app.persist();
+
+      renderResults(results);
+      renderChrome('draw', chromeSummary());
+      renderOdds();
+      setPrices();
+
+      for (const item of results) {
+        await archiveToVault(item.hero, item.hero.imageUrl ? 'image' : 'card');
+      }
+
+      const best = results.find((item) => item.rarity === 'SSR') || results.find((item) => item.rarity === 'SR');
+      if (best) showReveal(best.hero, results.filter((r) => r.rarity === 'SSR').length);
+    } catch (err) {
+      toast(err.message || '抽卡失败', 'bad');
+    } finally {
+      busy = false;
+      $('#draw1').disabled = false;
+      $('#draw10').disabled = false;
+    }
+  }
+
+  function renderResults(results) {
+    const stage = $('#stage');
+    stage.dataset.filled = '1';
+    stage.innerHTML = `<div class="reveal-grid">${results.map((item) => {
+      const hero = item.hero;
+      const initial = escapeHtml(hero.name.slice(0, 1));
+      return `
+        <div class="reveal r-${hero.rarity}">
+          <div class="r-top">
+            <span class="r-code">${escapeHtml(hero.code)}</span>
+            <span class="r-rarity">${hero.rarity}</span>
+          </div>
+          <div class="r-face"><span class="r-initial">${initial}</span></div>
+          <div class="r-name">${escapeHtml(hero.name)}</div>
+          <div class="r-quote">${escapeHtml(hero.quote || '')}</div>
+          ${item.isNew ? '<span class="r-new">NEW</span>' : ''}
+        </div>`;
+    }).join('')}</div>`;
+
+    // 有自定义图片的角色，异步替换卡面
+    $$('.reveal', stage).forEach(async (node, index) => {
+      const hero = results[index].hero;
+      const url = await window.BLINDBOX_UI.resolveImage(hero);
+      if (!url) return;
+      const face = $('.r-face', node);
+      if (!face) return;
+      face.innerHTML = `<img src="${escapeHtml(url)}" alt="${escapeHtml(hero.name)}">`;
+    });
+  }
+
+  function showReveal(hero, ssrCount) {
+    const host = $('#revealHost');
+    const label = hero.rarity === 'SSR' ? (ssrCount > 1 ? `×${ssrCount} 金光` : '金光') : '稀有';
+    host.innerHTML = `
+      <div class="reveal-big">
+        <div style="text-align:center">
+          <div class="rb-card">
+            <div class="reveal r-${hero.rarity}" style="aspect-ratio:3/4.2">
+              <div class="r-top">
+                <span class="r-code">${escapeHtml(hero.code)}</span>
+                <span class="r-rarity">${hero.rarity}</span>
+              </div>
+              <div class="r-face"><span class="r-initial">${escapeHtml(hero.name.slice(0, 1))}</span></div>
+              <div class="r-name" style="font-size:16px">${escapeHtml(hero.name)}</div>
+              <div class="r-quote" style="font-size:10px">${escapeHtml(hero.quote || '')}</div>
+            </div>
+          </div>
+          <div class="rb-hint">${hero.rarity} · ${RARITY_CN[hero.rarity]} · ${label} —— 点击任意处关闭</div>
+        </div>
+      </div>`;
+    host.querySelector('.reveal-big').addEventListener('click', () => { host.innerHTML = ''; });
+    setTimeout(() => { host.innerHTML = ''; }, 2600);
+  }
+
+  boot().catch((err) => {
+    console.error(err);
+    toast('初始化失败：' + err.message, 'bad');
   });
-});
-
-renderAll();
-if (lastResults.length) renderReveal(lastResults);
+})();
 </script>
 </body>
 </html>

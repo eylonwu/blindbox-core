@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>盲盒抽卡 · 图鉴</title>
+<link rel="stylesheet" href="./assets/app.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar"></header>
+
+  <div class="filter-row" id="seriesFilter"></div>
+  <div class="filter-row" id="rarityFilter"></div>
+
+  <div id="codexGrid" class="codex-grid"></div>
+
+  <div class="sheet" id="detailSheet" hidden>
+    <div class="sheet-card" id="detailBody"></div>
+  </div>
+</div>
+
+<nav class="tabbar" aria-label="主导航"></nav>
+
+<script src="./data/heroes.js"></script>
+<script src="./assets/config.js"></script>
+<script src="./assets/kernel.js"></script>
+<script src="./assets/store.js"></script>
+<script src="./assets/ui.js"></script>
+<script>
+'use strict';
+(function () {
+  const { $, $$, toast, escapeHtml, renderChrome, bindSheets, openSheet,
+    faceHtml, archiveToVault, RARITY_CN, engine } = window.BLINDBOX_UI;
+  const D = window.BLINDBOX_DATA;
+  const app = engine();
+
+  let series = 'all';
+  let rarity = 'all';
+  let ownedMap = {};
+  let cardsList = [];
+
+  async function boot() {
+    bindSheets();
+    await app.init();
+    if (window.BLINDBOX_UI.isOnline()) await app.loadPools();
+
+    cardsList = await app.cards();
+    ownedMap = {};
+    for (const item of cardsList) ownedMap[item.hero.code] = item;
+
+    renderChrome('codex', {
+      owned: cardsList.length,
+      total: D.heroes.length,
+    });
+    renderFilters();
+    renderGrid();
+    bind();
+  }
+
+  function renderFilters() {
+    $('#seriesFilter').innerHTML = [
+      `<button class="chip" data-series="all" aria-pressed="${series === 'all'}">全部系列</button>`,
+      ...D.series.map((s) => `<button class="chip" data-series="${s.code}" aria-pressed="${series === s.code}">${s.motif} ${s.title}</button>`),
+    ].join('');
+
+    $('#rarityFilter').innerHTML = [
+      `<button class="chip" data-rarity="all" aria-pressed="${rarity === 'all'}">全部稀有度</button>`,
+      ...['SSR', 'SR', 'R', 'N'].map((r) => `<button class="chip" data-rarity="${r}" aria-pressed="${rarity === r}">${r} ${RARITY_CN[r]}</button>`),
+    ].join('');
+  }
+
+  function renderGrid() {
+    const list = D.heroes.filter((hero) => (
+      (series === 'all' || hero.series === series)
+      && (rarity === 'all' || hero.rarity === rarity)
+    ));
+
+    $('#codexGrid').innerHTML = list.map((hero) => {
+      const owned = ownedMap[hero.code];
+      return `
+        <article class="codex r-${hero.rarity} ${owned ? '' : 'locked'}" data-code="${hero.code}">
+          <span class="c-badge">${hero.rarity}</span>
+          ${owned ? `<span class="c-own">×${owned.count}</span>` : ''}
+          <div class="c-img">${owned ? `<span class="c-initial">${escapeHtml(hero.name.slice(0, 1))}</span>` : '<span class="c-initial">？</span>'}</div>
+          <div class="c-body">
+            <div class="c-name">${owned ? escapeHtml(hero.name) : '未获得'}</div>
+            <div class="c-title">${escapeHtml(hero.title || '')}</div>
+            <div class="c-foot">
+              <span>${escapeHtml(hero.code)}</span>
+              <span>${owned ? window.BLINDBOX_UI.fmtTime(owned.firstAt) : '—'}</span>
+            </div>
+          </div>
+        </article>`;
+    }).join('');
+
+    $$('#codexGrid .codex').forEach(async (node) => {
+      const hero = D.heroes.find((item) => item.code === node.dataset.code);
+      if (!ownedMap[hero.code]) return;
+      const img = await window.BLINDBOX_UI.resolveImage(hero);
+      if (!img) return;
+      const box = node.querySelector('.c-img');
+      if (box) box.innerHTML = `<img src="${escapeHtml(img)}" alt="${escapeHtml(hero.name)}" loading="lazy">`;
+    });
+  }
+
+  function bind() {
+    $('#seriesFilter').addEventListener('click', (event) => {
+      const chip = event.target.closest('[data-series]');
+      if (!chip) return;
+      series = chip.dataset.series;
+      renderFilters();
+      renderGrid();
+    });
+    $('#rarityFilter').addEventListener('click', (event) => {
+      const chip = event.target.closest('[data-rarity]');
+      if (!chip) return;
+      rarity = chip.dataset.rarity;
+      renderFilters();
+      renderGrid();
+    });
+
+    $('#codexGrid').addEventListener('click', (event) => {
+      const node = event.target.closest('[data-code]');
+      if (!node) return;
+      const hero = D.heroes.find((item) => item.code === node.dataset.code);
+      showDetail(hero);
+    });
+  }
+
+  function showDetail(hero) {
+    const owned = ownedMap[hero.code];
+    $('#detailBody').innerHTML = `
+      <div style="display:flex;gap:16px;align-items:flex-start">
+        <div style="width:104px;flex:0 0 auto;border-radius:10px;overflow:hidden;border:1px solid var(--line-2);background:var(--paper-2);aspect-ratio:3/3.6;display:grid;place-items:center">
+          <span style="font-family:var(--serif);font-size:36px;color:rgba(23,20,15,.3)">${escapeHtml(hero.name.slice(0, 1))}</span>
+        </div>
+        <div style="min-width:0">
+          <h3 style="margin:0 0 2px">${escapeHtml(hero.name)}</h3>
+          <div style="font-size:12px;color:var(--ink-4)">${hero.rarity} · ${RARITY_CN[hero.rarity]} · ${escapeHtml(hero.code)}</div>
+          <div style="font-size:13px;color:var(--ink-2);margin-top:8px">${escapeHtml(hero.title || '')}</div>
+          <p style="font-family:var(--serif);font-size:14px;color:var(--ink-2);margin:10px 0 0">「${escapeHtml(hero.quote || '')}」</p>
+        </div>
+      </div>
+      <div style="margin-top:14px;font-size:12px;color:var(--ink-3);line-height:1.8">
+        ${owned ? `已获得 ×${owned.count}，首次获得 ${window.BLINDBOX_UI.fmtTime(owned.firstAt)}` : '尚未获得。抽到后会进入卡库，并自动存档到角色仓库。'}
+      </div>
+      <div class="sheet-actions">
+        ${owned ? '<button class="btn btn-ghost btn-sm" id="saveMore">再存一份到仓库</button>' : ''}
+        <button class="btn btn-primary btn-sm" data-close>关闭</button>
+      </div>`;
+
+    const saveBtn = $('#saveMore');
+    if (saveBtn) {
+      saveBtn.addEventListener('click', async () => {
+        const ok = await archiveToVault(hero, hero.imageUrl ? 'image' : 'card');
+        toast(ok ? '已存入角色仓库' : '存档失败', ok ? '' : 'bad');
+      });
+    }
+
+    const imgBox = $('#detailBody div[style*="width:104px"]');
+    window.BLINDBOX_UI.resolveImage(hero).then((url) => {
+      if (url && imgBox) imgBox.innerHTML = `<img src="${escapeHtml(url)}" alt="" style="width:100%;height:100%;object-fit:cover">`;
+    });
+
+    openSheet('detailSheet');
+  }
+
+  boot().catch((err) => {
+    console.error(err);
+    toast('加载失败：' + err.message, 'bad');
+  });
+})();
+</script>
+</body>
+</html>

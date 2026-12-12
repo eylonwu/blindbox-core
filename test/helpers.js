@@ -15,6 +15,7 @@ function seed(db, opts = {}) {
     INSERT INTO series (id, code, title, status)
       VALUES (1, 'onepiece', '航海王', 'active');
   `);
+
   db.prepare(
     `INSERT INTO pools (id, series_id, code, price_cents, pity_limit, status)
      VALUES (1, 1, 'op-01', 990, ?, 'active')`,
@@ -33,6 +34,7 @@ function seed(db, opts = {}) {
     const hero = insHero.run(`NO.${String(seq).padStart(3, '0')}`, `${rarity}角色`, rarity);
     insItem.run(Number(hero.lastInsertRowid), weight, stock);
   }
+
   return { userId: 1, poolId: 1 };
 }
 

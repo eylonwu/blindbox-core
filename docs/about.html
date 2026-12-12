@@ -1,151 +1,111 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>blindbox-core · 盲盒抽卡内核</title>
-<meta name="description" content="盲盒抽卡系统抽卡内核：加权概率、保底、原子扣池、可复算审计。" />
-<style>
-  :root {
-    --bg: #0b0d12;
-    --panel: #141821;
-    --panel-2: #1b2130;
-    --line: #262d3d;
-    --text: #e6e9f2;
-    --muted: #98a2b8;
-    --accent: #6ea8fe;
-    --accent-2: #7ee0c0;
-    --warn: #ffcf70;
-    --radius: 14px;
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; }
-  body {
-    background: radial-gradient(1200px 600px at 15% -10%, #16203a 0%, transparent 60%), var(--bg);
-    color: var(--text);
-    font: 15px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-    -webkit-font-smoothing: antialiased;
-  }
-  .wrap { max-width: 960px; margin: 0 auto; padding: 56px 24px 80px; }
-  header { margin-bottom: 44px; }
-  .tag {
-    display: inline-block; font-size: 12px; letter-spacing: .08em; text-transform: uppercase;
-    color: var(--accent-2); border: 1px solid rgba(126, 224, 192, .28);
-    background: rgba(126, 224, 192, .07); padding: 4px 10px; border-radius: 999px;
-  }
-  h1 { font-size: 34px; line-height: 1.25; margin: 16px 0 10px; letter-spacing: -.01em; }
-  h1 .mono { color: var(--accent); }
-  .lede { color: var(--muted); max-width: 640px; margin: 0; }
-  h2 { font-size: 19px; margin: 44px 0 14px; letter-spacing: -.01em; }
-  h2::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
-    background: var(--accent); margin-right: 10px; vertical-align: middle; }
-  p { color: var(--muted); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
-  .card {
-    background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%);
-    border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px;
-  }
-  .card h3 { margin: 0 0 6px; font-size: 15px; color: var(--text); }
-  .card p { margin: 0; font-size: 13.5px; }
-  .card .k { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--warn); font-size: 12.5px; }
-  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { color: var(--muted); font-weight: 500; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
-  td code, p code, li code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    background: rgba(110, 168, 254, .1); border: 1px solid rgba(110, 168, 254, .18);
-    color: #b9d3ff; padding: 1px 6px; border-radius: 6px; font-size: 12.5px; white-space: nowrap;
-  }
-  pre {
-    background: #0e1219; border: 1px solid var(--line); border-radius: var(--radius);
-    padding: 16px 18px; overflow-x: auto; font-size: 13px; line-height: 1.65;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #cbd5e6; margin: 0;
-  }
-  pre .c { color: #64748b; }
-  .table-wrap { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--panel); }
-  .note {
-    border-left: 3px solid var(--warn); background: rgba(255, 207, 112, .06);
-    border-radius: 0 var(--radius) var(--radius) 0; padding: 14px 18px; margin: 18px 0 0;
-  }
-  .note p { margin: 0; color: #e8d9b4; font-size: 13.5px; }
-  footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); color: #67718a; font-size: 12.5px; }
-  a { color: var(--accent); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  ul { color: var(--muted); padding-left: 20px; }
-  @media (max-width: 560px) { h1 { font-size: 27px; } .wrap { padding: 40px 18px 60px; } }
-</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>盲盒抽卡 · 说明</title>
+<link rel="stylesheet" href="./assets/app.css">
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <span class="tag">抽卡内核 · 服务端</span>
-    <h1><span class="mono">blindbox-core</span><br />加权概率 · 保底 · 原子扣池 · 可复算审计</h1>
-    <p class="lede">
-      一个只做抽卡内核的 Node.js 服务：概率公示口径可核对，库存永不为负，
-      每一次抽取都能用日志里的随机数与权重快照复算出同一个结果。
-    </p>
-  </header>
+  <header class="topbar"></header>
 
-  <h2>三条不变量</h2>
-  <div class="grid">
-    <div class="card">
-      <h3>I1 · 库存永不为负</h3>
-      <p>扣减只走 <span class="k">UPDATE ... WHERE stock &gt; 0</span> 并校验受影响行数，表上还有 <span class="k">CHECK (stock &gt;= 0)</span> 兜底。</p>
-    </div>
-    <div class="card">
-      <h3>I2 · 概率与权重一致</h3>
-      <p>只走累积权重抽样，禁用 <span class="k">ORDER BY RANDOM()</span>，否则公示概率会立刻失真。</p>
-    </div>
-    <div class="card">
-      <h3>I3 · 结果可复算</h3>
-      <p><span class="k">draw_logs</span> 保留 roll / pity_roll / weight_snapshot 三件套，审计用 <span class="k">verifyLog()</span> 重算。</p>
-    </div>
-  </div>
+  <div class="prose">
+    <h2>这是什么</h2>
+    <p>一个可玩的盲盒抽卡系统。抽卡内核来自 <code>blindbox-core</code> 仓库：加权概率、保底、限量库存、可复算审计。页面分两种运行模式：</p>
+    <ul>
+      <li><b>本地存档</b>（默认）：抽卡内核在浏览器里运行，余额、库存、卡库、记录都存在 IndexedDB，断网也能玩。</li>
+      <li><b>云端校验</b>：接入已部署的 Node 后端，抽卡与卡库由服务端执行。</li>
+    </ul>
 
-  <h2>接口</h2>
-  <div class="table-wrap">
+    <h2>三条不变量</h2>
     <table>
-      <thead>
-        <tr><th>方法</th><th>路径</th><th>入参</th><th>返回</th></tr>
-      </thead>
+      <thead><tr><th>编号</th><th>内容</th><th>怎么保证</th></tr></thead>
       <tbody>
-        <tr><td>GET</td><td><code>/healthz</code></td><td>—</td><td><code>{ ok: true }</code></td></tr>
-        <tr><td>GET</td><td><code>/api/pools/:id</code></td><td>—</td><td>卡池 + 库存总量 + 明细（含 pctConfigured / pctLive）</td></tr>
-        <tr><td>POST</td><td><code>/api/draw</code></td><td><code>{ poolId }</code></td><td>单抽结果 + 保底标记 + 剩余库存</td></tr>
-        <tr><td>POST</td><td><code>/api/draw/batch</code></td><td><code>{ poolId, times ≤ 10 }</code></td><td>十连，中途池空整笔回滚</td></tr>
+        <tr><td>I1</td><td>库存永不为负</td><td>扣减前判余量；服务端用条件更新并检查影响行数，表上还有 <code>CHECK (stock &gt;= 0)</code></td></tr>
+        <tr><td>I2</td><td>概率与权重一致</td><td>只走累积权重抽样，不使用 <code>ORDER BY RANDOM()</code></td></tr>
+        <tr><td>I3</td><td>结果可复算</td><td>每条记录保存 <code>roll</code>、<code>pityRoll</code>、<code>weightSnapshot</code></td></tr>
       </tbody>
     </table>
+
+    <h2>概率口径</h2>
+    <table>
+      <thead><tr><th>卡池</th><th>N</th><th>R</th><th>SR</th><th>SSR</th></tr></thead>
+      <tbody>
+        <tr><td>常驻</td><td>70%</td><td>20%</td><td>8%</td><td>2%</td></tr>
+        <tr><td>限定</td><td>58%</td><td>24%</td><td>12%</td><td>6%</td></tr>
+      </tbody>
+    </table>
+    <p>公示表同时给出「配置概率」和「实时概率」。实时概率按当前剩余库存折算，库存抽空后该卡从候选里消失。</p>
+
+    <h2>保底</h2>
+    <p>每个卡池单独计数「连续未出 SR+ 的抽数」。达到 <code>pityLimit</code> 时，当抽强制从 SSR 中选；没有 SSR 时退到 SR。触发保底的那一抽会标记 <code>pityApplied=1</code>，计数归零。</p>
+
+    <h2>接口契约</h2>
+    <p>统一响应 <code>{ code, message, data }</code>，<code>code=0</code> 表示成功。</p>
+    <table>
+      <thead><tr><th>方法</th><th>路径</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>GET</td><td>/api/pools</td><td>卡池列表</td></tr>
+        <tr><td>GET</td><td>/api/pools/:id</td><td>卡池详情与概率公示</td></tr>
+        <tr><td>POST</td><td>/api/draw</td><td>单抽，支持 <code>Idempotency-Key</code></td></tr>
+        <tr><td>POST</td><td>/api/draw/batch</td><td>十连，一次事务全成或全不成</td></tr>
+        <tr><td>POST</td><td>/api/auth/register</td><td>注册</td></tr>
+        <tr><td>POST</td><td>/api/auth/login</td><td>登录，返回 JWT</td></tr>
+        <tr><td>POST</td><td>/api/auth/guest</td><td>游客账号</td></tr>
+        <tr><td>GET</td><td>/api/me/cards</td><td>我的卡库，按稀有度分组</td></tr>
+        <tr><td>GET</td><td>/api/me/progress</td><td>收集进度</td></tr>
+        <tr><td>GET</td><td>/api/me/draws</td><td>抽卡记录，游标分页</td></tr>
+        <tr><td>GET</td><td>/healthz</td><td>健康检查</td></tr>
+      </tbody>
+    </table>
+
+    <h3>错误码</h3>
+    <table>
+      <thead><tr><th>code</th><th>HTTP</th><th>含义</th></tr></thead>
+      <tbody>
+        <tr><td>0</td><td>200</td><td>成功</td></tr>
+        <tr><td>40001</td><td>400</td><td>参数非法</td></tr>
+        <tr><td>40003</td><td>409</td><td>卡池已抽空</td></tr>
+        <tr><td>40101</td><td>401</td><td>未登录</td></tr>
+        <tr><td>40401</td><td>404</td><td>卡池不存在</td></tr>
+        <tr><td>40901</td><td>409</td><td>幂等冲突</td></tr>
+        <tr><td>40902</td><td>409</td><td>库存冲突，可重试</td></tr>
+        <tr><td>42901</td><td>429</td><td>触发限流</td></tr>
+        <tr><td>50000</td><td>500</td><td>服务异常</td></tr>
+      </tbody>
+    </table>
+
+    <h2>角色图片说明</h2>
+    <div class="notice">
+      角色形象与名称的版权归各自权利人所有。本页默认使用排版卡面（编号 + 姓名 + 台词），不内置任何受版权保护的立绘；
+      你可以给自己的角色填官方图片直链：在「角色仓库」里点某张卡的「换图」，或在 <code>docs/data/heroes.js</code> 的
+      <code>imageUrl</code> 字段填写。图片仅保存在你自己的浏览器里，不会上传。
+      本系统仅用于个人学习与演示，不涉及任何真实货币交易；如权利人提出异议，替换或删除对应链接即可。
+    </div>
+
+    <h2>已知限制</h2>
+    <ul>
+      <li>本地模式的余额与库存只在这台设备上，换设备或清浏览器数据会重置（角色仓库同理）。</li>
+      <li>云端后端运行在免费实例上，冷启动有延迟，重启会丢失服务端数据；本地存档不受影响。</li>
+      <li>十连是「全成或全不成」：中途池空整笔回滚，不会出现扣了钱只给几张卡。</li>
+    </ul>
   </div>
-  <p>统一响应体 <code>{ code, message, data }</code>，<code>code = 0</code> 表示成功；错误码 40001 / 40003 / 40101 / 40401 / 40901 / 40902 / 42901 / 50000，异常不返回堆栈。</p>
-
-  <h2>本地运行</h2>
-  <pre><span class="c"># 需要 Node.js &gt;= 22.5（用到内置 node:sqlite）</span>
-npm install
-npm test          <span class="c"># 10 条验收测试</span>
-ALLOW_DEV_AUTH=1 npm run dev
-curl http://localhost:3000/healthz</pre>
-
-  <div class="note">
-    <p>
-      页面上的抽卡演示是浏览器端实现，规则与 <code>src/draw.js</code> 一致（同一套权重、保底与库存口径）；
-      服务端接口是 Node + SQLite 进程，不能由 GitHub Pages 直接运行，需要在支持 Node.js 22.5+ 的运行时上部署。
-    </p>
-  </div>
-
-  <h2>目录结构</h2>
-  <ul>
-    <li><code>server.js</code> · 进程入口，端口来自 <code>PORT</code>，优雅退出</li>
-    <li><code>src/app.js</code> · 4 个路由 + 失败兜底中间件</li>
-    <li><code>src/draw.js</code> · 加权抽样 / 保底 / 原子扣池 / 审计复算</li>
-    <li><code>src/db.js</code> · 建库、WAL、busy_timeout</li>
-    <li><code>db/schema.sql</code> · 表结构 + 索引 + CHECK 约束</li>
-    <li><code>test/</code> · 并发、概率分布、保底、库存、审计复算</li>
-  </ul>
-
-  <footer>
-    blindbox-core · <a href="./index.html">← 回到抽卡页</a> ·
-    <a href="https://github.com/eylonwu/blindbox-core">github.com/eylonwu/blindbox-core</a>
-  </footer>
 </div>
+
+<nav class="tabbar" aria-label="主导航"></nav>
+
+<script src="./data/heroes.js"></script>
+<script src="./assets/config.js"></script>
+<script src="./assets/store.js"></script>
+<script src="./assets/ui.js"></script>
+<script>
+'use strict';
+(function () {
+  const { renderChrome, bindSheets } = window.BLINDBOX_UI;
+  bindSheets();
+  renderChrome('', null);
+})();
+</script>
 </body>
 </html>
