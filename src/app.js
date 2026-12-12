@@ -469,6 +469,15 @@ function createApp(options = {}) {
     `).get(id);
     if (!series) return fail(res, 404, CODE.NOT_FOUND, '系列不存在');
     if (sendArt(res, 'series', id)) return;
+    const cover = db.prepare(`
+      SELECT id FROM heroes WHERE series_id = ?
+      ORDER BY CASE rarity WHEN 'SSR' THEN 0 WHEN 'SR' THEN 1 WHEN 'R' THEN 2 ELSE 3 END, id
+    `).all(id).map((h) => path.join(artDir, 'heroes', `${h.id}.webp`)).find((f) => fs.existsSync(f));
+    if (cover) {
+      res.set('Cache-Control', 'public, max-age=604800');
+      res.type('image/webp');
+      return res.sendFile(cover);
+    }
     const svg = seriesSvg({
       title: series.title,
       theme: series.theme,
@@ -483,7 +492,13 @@ function createApp(options = {}) {
   /* ---------------- 前端静态资源 ---------------- */
 
   const publicDir = path.join(__dirname, '..', 'public');
-  app.use(express.static(publicDir, { extensions: ['html'], maxAge: '1h' }));
+  app.use(express.static(publicDir, {
+    extensions: ['html'],
+    maxAge: '1h',
+    setHeaders(res, filePath) {
+      if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+    },
+  }));
 
   app.get(/^\/(?!api\/).*/, (req, res) => {
     res.sendFile(path.join(publicDir, 'index.html'));

@@ -14,6 +14,8 @@ const TIER_ORDER = ['starter', 'standard', 'premium', 'legend'];
 const THEME_ACCENT = { anime: '#b8412c', guofeng: '#9c7a34', mecha: '#54697a' };
 const RARITY_COLOR = { N: '#8b8377', R: '#436f8c', SR: '#6d57a3', SSR: '#9c7a34' };
 const TOKEN_KEY = 'boxverse_token';
+const ART_V = '?v=2';
+const art = (url) => (url && String(url).startsWith('/art/') ? `${url}${ART_V}` : url);
 
 const state = {
   token: localStorage.getItem(TOKEN_KEY) || '',
@@ -156,7 +158,7 @@ function poolCard(pool) {
   return `
     <a class="pool-card" href="#/pool/${pool.id}" style="--accent:${accent}">
       <div class="pool-thumb">
-        <img src="/art/series/${pool.seriesId}" alt="${esc(pool.seriesTitle)}" loading="lazy">
+        <img src="${art(`/art/series/${pool.seriesId}`)}" alt="${esc(pool.seriesTitle)}" loading="lazy">
         <span class="pool-tier">${esc(pool.tierName)}池</span>
         <span class="pool-stock-flag">${soldOut
           ? '<span class="chip hot">已抽空</span>'
@@ -226,14 +228,11 @@ async function renderHome() {
 
     const featured = recs[0] || pools[0];
     const poolDetail = pools.find((p) => p.id === featured.id) || featured;
-    const featuredHeroes = heroes
-      .filter((h) => h.seriesId === poolDetail.seriesId)
-      .sort((a, b) => RARITIES.indexOf(a.rarity) - RARITIES.indexOf(b.rarity));
-    const fan = (featuredHeroes.length ? featuredHeroes : heroes).slice(0, 3);
     const progress = featured.progress;
 
     const recHTML = recs.map((p, i) => `
       <a class="rec-card" href="#/pool/${p.id}" style="--accent:${accentOf(p)}">
+        <img class="rec-thumb" src="${art(`/art/series/${p.seriesId}`)}" alt="${esc(p.seriesTitle)}" loading="lazy">
         <div class="rec-top">
           <span class="rec-rank">REC ${String(i + 1).padStart(2, '0')}</span>
           <span class="chip">${esc(p.tierName)}池</span>
@@ -273,14 +272,11 @@ async function renderHome() {
         </div>
         <div class="hero-showcase">
           <div class="showcase-plate">
-            <img src="/art/series/${poolDetail.seriesId}" alt="${esc(poolDetail.seriesTitle)}系列封面">
+            <img src="${art(`/art/series/${poolDetail.seriesId}`)}" alt="${esc(poolDetail.seriesTitle)}系列封面">
             <div class="showcase-caption">
               <b>${esc(poolDetail.seriesTitle)}</b>
               <small>${esc(poolDetail.code.toUpperCase())}</small>
             </div>
-          </div>
-          <div class="hero-fan">
-            ${fan.map((h) => `<img src="${h.imageUrl}" alt="${esc(h.name)}" draggable="false">`).join('')}
           </div>
         </div>
       </section>
@@ -380,7 +376,7 @@ async function renderPool(poolId) {
         </a>
 
         <section class="pool-hero" style="--accent:${accent}">
-          <div class="bg" style="background-image:url('/art/series/${series.id || meta.seriesId}')"></div>
+          <div class="bg" style="background-image:url('${art(`/art/series/${series.id || meta.seriesId}`)}')"></div>
           <div class="veil"></div>
           <div class="body">
             <div class="chips">
@@ -433,7 +429,7 @@ async function renderPool(poolId) {
             <div class="item-list">
               ${sortedItems.map((it) => `
                 <div class="item-row r-${it.rarity}">
-                  <img src="/art/heroes/${it.heroId}" alt="${esc(it.name)}" loading="lazy">
+                  <img src="${art(`/art/heroes/${it.heroId}`)}" alt="${esc(it.name)}" loading="lazy">
                   <div class="name">${esc(it.name)}<small>${esc(it.code)}</small></div>
                   <span class="rarity-tag">${it.rarity}</span>
                   <span class="pct">${it.pctLive}%</span>
@@ -493,7 +489,7 @@ function flipCardHTML(card, index) {
       <div class="flip-inner">
         <div class="flip-face flip-back"><div class="emblem">匣</div></div>
         <div class="flip-face flip-front">
-          <img src="${hero.imageUrl}" alt="${esc(hero.name)}" draggable="false">
+          <img src="${art(hero.imageUrl)}" alt="${esc(hero.name)}" draggable="false">
           <div class="front-glow"></div>
           <div class="flip-caption">
             <b>${esc(hero.name)}</b>
@@ -659,7 +655,7 @@ function progressRing(pct) {
 function cardItem(hero) {
   return `
     <button class="card-item r-${hero.rarity} ${hero.owned ? '' : 'locked'}" data-hero="${hero.id}" type="button" aria-label="${esc(hero.name)}">
-      <img src="${hero.imageUrl}" alt="${esc(hero.name)}" loading="lazy">
+      <img src="${art(hero.imageUrl)}" alt="${esc(hero.name)}" loading="lazy">
       ${hero.owned ? `<span class="owned-count">×${hero.count}</span>` : '<span class="locked-mark">?</span>'}
       ${hero.owned ? `<span class="card-caption"><b>${esc(hero.name)}</b><span class="rarity-tag">${hero.rarity}</span></span>` : ''}
     </button>`;
@@ -796,7 +792,7 @@ function openCardModal(hero) {
   card.className = `modal-card r-${hero.rarity}`;
   card.innerHTML = `
     <button class="modal-close" type="button" aria-label="关闭">×</button>
-    <img src="${hero.imageUrl}" alt="${esc(hero.name)}">
+    <img src="${art(hero.imageUrl)}" alt="${esc(hero.name)}">
     <div class="modal-info">
       <span class="series">${esc(series ? series.title : hero.seriesTitle)} · ${esc(hero.code)}</span>
       <h2>${esc(hero.name)}</h2>
@@ -831,7 +827,7 @@ function closeModal() {
 function historyRow(item) {
   return `
     <div class="history-row">
-      <img src="${item.imageUrl}" alt="${esc(item.name)}" loading="lazy">
+      <img src="${art(item.imageUrl)}" alt="${esc(item.name)}" loading="lazy">
       <div class="history-main">
         <div class="title">${esc(item.name)}<span class="rarity-tag r-${item.rarity}">${item.rarity}</span>${item.pityApplied ? '<span class="chip hot">保底</span>' : ''}</div>
         <div class="meta">${esc(item.seriesTitle)} · ${esc(item.poolCode.toUpperCase())} · ${esc(item.code)}</div>
@@ -968,10 +964,10 @@ function renderAuth() {
           <div class="auth-feature"><span class="dot"></span><span>根据你的收藏与抽取偏好，个性化推荐下一只卡池</span></div>
         </div>
         <div class="auth-deck">
-          <img src="/art/heroes/10" alt="" draggable="false">
-          <img src="/art/heroes/30" alt="" draggable="false">
-          <img src="/art/heroes/50" alt="" draggable="false">
-          <img src="/art/heroes/20" alt="" draggable="false">
+          <img src="${art('/art/heroes/10')}" alt="" draggable="false">
+          <img src="${art('/art/heroes/30')}" alt="" draggable="false">
+          <img src="${art('/art/heroes/50')}" alt="" draggable="false">
+          <img src="${art('/art/heroes/20')}" alt="" draggable="false">
         </div>
       </section>
       <section class="auth-panel">

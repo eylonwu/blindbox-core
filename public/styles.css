@@ -432,12 +432,14 @@ body.stage-open { overflow: hidden; }
 .hero-showcase { position: relative; z-index: 2; }
 .showcase-plate {
   position: relative;
-  aspect-ratio: 4 / 4.4;
-  max-height: 520px;
+  width: min(100%, 430px);
+  margin-left: auto;
+  aspect-ratio: 3 / 4;
   border-radius: var(--radius);
   overflow: hidden;
   background: var(--bg-deep);
   border: 1px solid var(--line);
+  box-shadow: var(--shadow);
 }
 .showcase-plate img {
   width: 100%;
@@ -460,30 +462,6 @@ body.stage-open { overflow: hidden; }
 }
 .showcase-caption b { font-family: var(--serif); font-size: 14px; letter-spacing: 1px; }
 .showcase-caption small { font-size: 10px; color: var(--muted); letter-spacing: 1.4px; }
-
-.hero-fan {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
-  display: flex;
-  align-items: flex-end;
-}
-.hero-fan img {
-  width: 96px;
-  aspect-ratio: 3 / 4.2;
-  object-fit: cover;
-  border-radius: 8px;
-  border: 3px solid #fff;
-  box-shadow: 0 12px 28px -14px rgba(28, 25, 23, 0.5);
-  background: var(--bg-deep);
-  transform-origin: bottom center;
-  transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-.hero-fan img:first-child { transform: rotate(-8deg) translateX(12px); z-index: 1; }
-.hero-fan img:nth-child(2) { transform: rotate(2deg) translateY(-10px); z-index: 2; }
-.hero-fan img:last-child { transform: rotate(9deg) translateX(-10px); z-index: 3; }
-.hero-fan:hover img:first-child { transform: rotate(-11deg) translate(-16px, -4px); }
-.hero-fan:hover img:last-child { transform: rotate(12deg) translate(16px, -4px); }
 
 /* ---------------- 推荐 ---------------- */
 
@@ -520,6 +498,15 @@ body.stage-open { overflow: hidden; }
   transform: translateY(-3px);
   border-color: var(--line-strong);
   box-shadow: var(--shadow);
+}
+.rec-thumb {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg-deep);
+  margin-bottom: 2px;
 }
 .rec-top { display: flex; align-items: center; justify-content: space-between; }
 .rec-rank {
@@ -1107,7 +1094,7 @@ body.stage-open { overflow: hidden; }
   z-index: 3;
   display: flex;
   gap: 8px;
-  margin-top: 18px;
+  margin-bottom: 18px;
 }
 .sum-chip {
   display: inline-flex;
@@ -1662,8 +1649,7 @@ body.stage-open { overflow: hidden; }
 
 @media (max-width: 980px) {
   .hero { grid-template-columns: minmax(0, 1fr); }
-  .hero-showcase { order: -1; }
-  .hero-fan { display: none; }
+  .showcase-plate { width: min(100%, 320px); margin: 0 auto; }
   .pool-layout { grid-template-columns: minmax(0, 1fr); }
   .draw-panel { position: static; }
   .pool-hero { grid-template-columns: minmax(0, 1fr); }
