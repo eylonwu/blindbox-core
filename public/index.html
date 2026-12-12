@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07050d">
+  <title>奇遇匣 · BOXVERSE — 多系列盲盒抽卡</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0714'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23ff5ea8' font-family='serif'%3E匣%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+  <div class="ambient" aria-hidden="true">
+    <div class="orb orb-a"></div>
+    <div class="orb orb-b"></div>
+    <div class="orb orb-c"></div>
+    <div class="grid-fade"></div>
+    <div class="grain"></div>
+  </div>
+  <div id="particles" class="particles" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="#/home">
+      <span class="brand-mark">匣</span>
+      <span class="brand-text">
+        <strong>奇遇匣</strong>
+        <em>BOXVERSE</em>
+      </span>
+    </a>
+    <nav class="nav" aria-label="主导航">
+      <a href="#/home" data-nav="home">卡池</a>
+      <a href="#/gallery" data-nav="gallery">图鉴</a>
+      <a href="#/history" data-nav="history">记录</a>
+    </nav>
+    <div class="user-area" id="user-area"></div>
+  </header>
+
+  <main class="view" id="view" aria-live="polite"></main>
+
+  <footer class="footer">
+    <span>概率全公示</span><i></i><span>库存真实扣减</span><i></i><span>结果可复算</span>
+  </footer>
+
+  <!-- 开箱舞台 -->
+  <div class="stage hidden" id="draw-stage" role="dialog" aria-modal="true" aria-label="开箱结果">
+    <div class="stage-bg" aria-hidden="true"></div>
+    <div class="stage-rays" aria-hidden="true"></div>
+    <div class="stage-inner" id="stage-inner"></div>
+    <div class="stage-actions">
+      <button class="btn ghost" id="stage-skip" type="button">跳过动画</button>
+      <button class="btn primary hidden" id="stage-close" type="button">收下卡牌</button>
+    </div>
+    <div class="stage-summary hidden" id="stage-summary"></div>
+  </div>
+
+  <!-- 卡牌详情 -->
+  <div class="modal hidden" id="modal" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card" id="modal-card"></div>
+  </div>
+
+  <div class="toast-wrap" id="toast-wrap" aria-live="assertive"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
