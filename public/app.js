@@ -11,8 +11,8 @@ const view = $('#view');
 const RARITIES = ['SSR', 'SR', 'R', 'N'];
 const TIER_LABEL = { starter: '入门', standard: '进阶', premium: '典藏', legend: '限定' };
 const TIER_ORDER = ['starter', 'standard', 'premium', 'legend'];
-const THEME_ACCENT = { anime: '#ff5ea8', guofeng: '#d9b26a', mecha: '#43e8ff' };
-const RARITY_COLOR = { N: '#9aa4b2', R: '#5aa9ff', SR: '#b27bff', SSR: '#ffcf6b' };
+const THEME_ACCENT = { anime: '#b8412c', guofeng: '#9c7a34', mecha: '#54697a' };
+const RARITY_COLOR = { N: '#8b8377', R: '#436f8c', SR: '#6d57a3', SSR: '#9c7a34' };
 const TOKEN_KEY = 'boxverse_token';
 
 const state = {
@@ -38,7 +38,7 @@ const esc = (s) => String(s ?? '')
   .replace(/'/g, '&#39;');
 
 const yuan = (cents) => `¥${(Number(cents || 0) / 100).toFixed(0)}`;
-const accentOf = (pool) => pool.accent || THEME_ACCENT[pool.theme] || '#ff5ea8';
+const accentOf = (pool) => pool.accent || THEME_ACCENT[pool.theme] || '#b8412c';
 
 function fmtTime(raw) {
   if (!raw) return '';
@@ -249,9 +249,7 @@ async function renderHome() {
 
     view.innerHTML = `
       <section class="hero">
-        <div class="hero-art" style="background-image:url('/art/series/${poolDetail.seriesId}')"></div>
-        <div class="hero-veil"></div>
-        <div class="hero-body">
+        <div class="hero-copy">
           <div class="hero-kicker">
             <span class="chip live">正在热抽</span>
             <span class="chip">${esc(poolDetail.tierName)}池 · ${yuan(poolDetail.priceCents)}/抽</span>
@@ -273,7 +271,14 @@ async function renderHome() {
             <a class="btn ghost lg" href="#/gallery">我的图鉴</a>
           </div>
         </div>
-        <div class="hero-cards">
+        <div class="hero-showcase">
+          <div class="showcase-plate">
+            <img src="/art/series/${poolDetail.seriesId}" alt="${esc(poolDetail.seriesTitle)}系列封面">
+            <div class="showcase-caption">
+              <b>${esc(poolDetail.seriesTitle)}</b>
+              <small>${esc(poolDetail.code.toUpperCase())}</small>
+            </div>
+          </div>
           <div class="hero-fan">
             ${fan.map((h) => `<img src="${h.imageUrl}" alt="${esc(h.name)}" draggable="false">`).join('')}
           </div>
@@ -490,6 +495,10 @@ function flipCardHTML(card, index) {
         <div class="flip-face flip-front">
           <img src="${hero.imageUrl}" alt="${esc(hero.name)}" draggable="false">
           <div class="front-glow"></div>
+          <div class="flip-caption">
+            <b>${esc(hero.name)}</b>
+            <span class="rarity-tag">${card.rarity}</span>
+          </div>
         </div>
       </div>
     </div>`;
@@ -498,12 +507,12 @@ function flipCardHTML(card, index) {
 function spawnBurst(flipEl, rarity) {
   const count = rarity === 'SSR' ? 34 : rarity === 'SR' ? 20 : rarity === 'R' ? 12 : 7;
   const colors = rarity === 'SSR'
-    ? ['#ffcf6b', '#fff3c4', '#ff9f5a', '#ffffff']
+    ? ['#c9a253', '#f0dfae', '#b8412c', '#fffdf8']
     : rarity === 'SR'
-      ? ['#b27bff', '#e2c9ff', '#ff5ea8']
+      ? ['#8f7bc0', '#d8cdea', '#b8412c']
       : rarity === 'R'
-        ? ['#5aa9ff', '#bfe1ff']
-        : ['#ffffff', '#9aa4b2'];
+        ? ['#7d9cb4', '#d5e3ec']
+        : ['#fffdf8', '#b8afa2'];
   const burst = document.createElement('div');
   burst.className = 'burst';
   for (let i = 0; i < count; i += 1) {
@@ -644,7 +653,7 @@ function closeStage() {
 
 function progressRing(pct) {
   const deg = Math.min(100, pct) * 3.6;
-  return `background:conic-gradient(var(--pink) ${deg}deg, rgba(255,255,255,0.08) 0)`;
+  return `background:conic-gradient(var(--brand) ${deg}deg, rgba(28,25,23,0.08) 0)`;
 }
 
 function cardItem(hero) {
@@ -930,7 +939,7 @@ function authFormHTML() {
         <label for="reg-captcha">验证码</label>
         <div class="captcha-box">
           <span class="captcha-q" id="captcha-q">加载中…</span>
-          <input id="reg-captcha" name="captchaAnswer" inputmode="numeric" placeholder="答案" style="width:80px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.28);color:var(--text);outline:none">
+          <input id="reg-captcha" name="captchaAnswer" inputmode="numeric" placeholder="答案">
           <button class="captcha-refresh" type="button" id="captcha-refresh">换一题</button>
         </div>
       </div>

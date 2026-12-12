@@ -30,7 +30,7 @@ function seed(db) {
     VALUES (?, ?, ?, ?)
   `);
 
-  const accentByTheme = { anime: '#ff5ea8', guofeng: '#d9b26a', mecha: '#43e8ff' };
+  const accentByTheme = { anime: '#b8412c', guofeng: '#9c7a34', mecha: '#54697a' };
 
   db.exec('BEGIN');
   try {

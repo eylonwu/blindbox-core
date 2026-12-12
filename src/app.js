@@ -1,6 +1,7 @@
 'use strict';
 const express = require('express');
 const path = require('node:path');
+const fs = require('node:fs');
 const crypto = require('node:crypto');
 const { openDb } = require('./db');
 const { createDrawService, DrawError } = require('./draw');
@@ -428,7 +429,18 @@ function createApp(options = {}) {
     } catch (err) { next(err); }
   });
 
-  /* ---------------- 卡面资源（程序化 SVG） ---------------- */
+  /* ---------------- 卡面资源（成片优先，缺图回落到程序化 SVG） ---------------- */
+
+  const artDir = path.join(__dirname, '..', 'public', 'images');
+
+  function sendArt(res, kind, id) {
+    const file = path.join(artDir, kind, `${id}.webp`);
+    if (!fs.existsSync(file)) return false;
+    res.set('Cache-Control', 'public, max-age=604800');
+    res.type('image/webp');
+    res.sendFile(file);
+    return true;
+  }
 
   app.get('/art/heroes/:id', (req, res) => {
     const id = Number(req.params.id);
@@ -438,6 +450,7 @@ function createApp(options = {}) {
       FROM heroes h JOIN series s ON s.id = h.series_id WHERE h.id = ?
     `).get(id);
     if (!hero) return fail(res, 404, CODE.NOT_FOUND, '卡面不存在');
+    if (sendArt(res, 'heroes', id)) return;
     const svg = heroSvg(
       { code: hero.code, name: hero.name, rarity: hero.rarity, title: hero.title, quote: hero.quote },
       { title: hero.seriesTitle, theme: hero.theme, cover: { glyph: hero.seriesTitle.charAt(0) } },
@@ -455,12 +468,13 @@ function createApp(options = {}) {
       WHERE s.id = ? LIMIT 1
     `).get(id);
     if (!series) return fail(res, 404, CODE.NOT_FOUND, '系列不存在');
+    if (sendArt(res, 'series', id)) return;
     const svg = seriesSvg({
       title: series.title,
       theme: series.theme,
       code: series.code,
       tagline: '',
-      cover: { glyph: series.title.charAt(0), glow: series.accent || '#d9b26a' },
+      cover: { glyph: series.title.charAt(0), glow: series.accent || '#9c7a34' },
     }, { kicker: series.theme });
     res.set('Cache-Control', 'public, max-age=86400');
     res.type('image/svg+xml').send(svg);

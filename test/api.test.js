@@ -197,20 +197,27 @@ test('卡池：概率公示完整、保底进度可读、推荐带理由', async
   }
 });
 
-test('资源与兜底：卡面 SVG、系列封面、404、未登录抽卡', async () => {
+test('资源与兜底：卡面成片/兜底 SVG、系列封面、404、未登录抽卡', async () => {
   const ctx = await boot();
   try {
     const heroArt = await fetch(`${ctx.base}/art/heroes/1`);
     assert.strictEqual(heroArt.status, 200);
-    assert.match(heroArt.headers.get('content-type') || '', /image\/svg\+xml/);
-    const heroSvg = await heroArt.text();
-    assert.ok(heroSvg.startsWith('<svg'));
-    assert.ok(heroSvg.includes('NO.001'));
+    const heroType = heroArt.headers.get('content-type') || '';
+    assert.match(heroType, /image\/(svg\+xml|webp)/);
+    if (heroType.includes('svg')) {
+      const heroSvg = await heroArt.text();
+      assert.ok(heroSvg.startsWith('<svg'));
+      assert.ok(heroSvg.includes('NO.001'));
+    }
 
     const seriesArt = await fetch(`${ctx.base}/art/series/3`);
     assert.strictEqual(seriesArt.status, 200);
-    const seriesSvg = await seriesArt.text();
-    assert.ok(seriesSvg.includes('山海绘卷'));
+    const seriesType = seriesArt.headers.get('content-type') || '';
+    assert.match(seriesType, /image\/(svg\+xml|webp)/);
+    if (seriesType.includes('svg')) {
+      const seriesSvg = await seriesArt.text();
+      assert.ok(seriesSvg.includes('山海绘卷'));
+    }
 
     const missing = await req(ctx.base, '/api/pools/9999');
     assert.strictEqual(missing.status, 404);
