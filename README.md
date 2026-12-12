@@ -76,11 +76,11 @@ docs/
 ├── about.html      规则 / 接口 / 图片说明
 ├── assets/
 │   ├── app.css     设计系统（米白纸感 / 墨黑 / 朱红 / 黄铜）
+│   ├── heroes.js   24 个角色与 6 个卡池（唯一数据源）
 │   ├── kernel.js   浏览器端抽卡内核（与 src/draw.js 同构）
 │   ├── store.js    IndexedDB：状态 / 仓库 / 图片直链
 │   ├── ui.js       顶栏、导航、卡面渲染、仓库写入、引擎切换
 │   └── config.js   apiBase 与 mode
-└── data/heroes.js  24 个角色与 6 个卡池（唯一数据源）
 ```
 
 ## 角色图片
@@ -89,7 +89,7 @@ docs/
 需要真实立绘时，两种方式：
 
 1. 在「角色仓库」里点某张卡的「换图」，粘贴图片直链，存在本地 IndexedDB；
-2. 直接改 `docs/data/heroes.js` 的 `imageUrl` 字段。
+2. 直接改 `docs/assets/heroes.js` 的 `imageUrl` 字段。
 
 图片仅保存在浏览器本地，不会上传。角色形象版权归各自权利人所有，本项目仅用于个人学习演示，不涉及真实货币交易。
 
